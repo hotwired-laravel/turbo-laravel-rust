@@ -1,4 +1,4 @@
-//! What `#[derive(turbo::Broadcasts)]` runs when a model is created, updated or deleted.
+//! What `#[turbo::broadcasts]` runs when a model is created, updated or deleted.
 //!
 //! The derive writes `#[listener]` functions in your crate that call these, so laravel discovers
 //! them like any listener of yours.
@@ -11,7 +11,7 @@ use crate::broadcast::Channel;
 use crate::stream::{self, Stream};
 use crate::{DomId, channel};
 
-/// How a model broadcasts its changes, from its `#[broadcasts(..)]` options.
+/// How a model broadcasts its changes, from its `#[turbo::broadcasts(..)]` options.
 #[doc(hidden)]
 #[derive(Debug, Clone, Copy)]
 pub struct __Options {
