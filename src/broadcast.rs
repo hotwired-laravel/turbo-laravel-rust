@@ -24,9 +24,10 @@ use laravel::model::Model;
 use crate::middleware::REQUEST_ID;
 use crate::stream::Stream;
 
-/// The event name that the `turbo-echo-stream-source` element listens for. It's the PHP package's
-/// event class, so the same element works for both.
-pub const EVENT_NAME: &str = r"HotwiredLaravel\TurboLaravel\Events\TurboStreamBroadcast";
+/// The name streams are broadcast under, which the `turbo-echo-stream-source` element listens for
+/// as `.turbo.stream`. Like laravel's one-off broadcasts, such as `export.progress`, it's a dotted
+/// name rather than an event struct, since no listeners run.
+pub const EVENT_NAME: &str = "turbo.stream";
 
 /// Who may subscribe to a channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

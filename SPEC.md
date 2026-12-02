@@ -454,8 +454,10 @@ The stream is rendered when the broadcast is awaited, in the awaiting process, a
 `laravel::broadcast::{public, private, presence}(name).send(…)`, once per channel. It's queued and held until the
 transaction commits, or published right away with `.now()`.
 
-The event name is `HotwiredLaravel\TurboLaravel\Events\TurboStreamBroadcast` and the payload is `{"message": "<turbo-stream …>"}`.
-That's the PHP package's contract, so its `turbo-echo-stream-source` element works unchanged.
+The event name is `turbo.stream` and the payload is `{"message": "<turbo-stream …>"}`. That follows laravel-rust's
+convention for one-off broadcasts (a dotted name such as `export.progress`, with no event struct and no listeners),
+rather than the PHP package's `HotwiredLaravel\TurboLaravel\Events\TurboStreamBroadcast`. Echo listens for it as
+`.turbo.stream`, so the JS element (§12) is this package's own, not the PHP stub.
 
 ### Refresh deduplication
 
