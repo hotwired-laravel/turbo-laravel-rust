@@ -16,7 +16,7 @@ class TurboEchoStreamSourceElement extends HTMLElement {
     async connectedCallback() {
         connectStreamSource(this)
         this.subscription = subscribeTo(this.type, this.channel)
-            .listen('.HotwiredLaravel\\TurboLaravel\\Events\\TurboStreamBroadcast', (e) => {
+            .listen('.turbo.stream', (e) => {
                 this.dispatchMessageEvent(e.message)
             })
     }

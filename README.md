@@ -61,7 +61,8 @@ npm install @hotwired/turbo laravel-echo pusher-js
 
 Copy [`resources/js/turbo-echo-stream-source.js`](resources/js/turbo-echo-stream-source.js) from this repository to
 `resources/js/elements/turbo-echo-stream-source.js` in your application. It's the custom element that
-`turbo_stream_from` renders, and it connects Echo channels to Turbo. Then import Turbo and the element in your
+`turbo_stream_from` renders, and it connects Echo channels to Turbo by listening for the `turbo.stream` broadcasts
+this package sends. Then import Turbo and the element in your
 JavaScript entry point, after you configure Echo for Reverb as the
 [broadcasting guide](https://laravel.com/rust/docs/broadcasting#receiving-broadcasts) shows:
 
