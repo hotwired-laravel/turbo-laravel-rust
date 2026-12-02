@@ -1,5 +1,9 @@
 use laravel::config::{Config, Env};
+use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
+
+use crate::TurboConfig;
+use crate::middleware::{CaptureSession, Middleware};
 
 /// Registers Turbo with a Laravel application.
 ///
@@ -16,5 +20,19 @@ pub struct TurboServiceProvider;
 impl ServiceProvider for TurboServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        let middleware = if app.config().section::<TurboConfig>().frame_redirects {
+            Middleware::new()
+        } else {
+            Middleware::new().without_frame_redirects()
+        };
+
+        // `Middleware` runs before the session starts, so it sees the errors that a failed
+        // validation flashes. `CaptureSession` hands it the session from inside the group...
+        app.middleware().web(|web| {
+            web.prepend(middleware).append(CaptureSession);
+        });
     }
 }

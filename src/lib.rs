@@ -18,9 +18,13 @@
 #![warn(missing_docs)]
 
 mod config;
+mod middleware;
 mod provider;
+mod request;
 pub mod stream;
 
 pub use crate::config::TurboConfig;
+pub use crate::middleware::Middleware;
 pub use crate::provider::TurboServiceProvider;
+pub use crate::request::RequestExt;
 pub use crate::stream::{Content, Stream, Streams, Target, streams};
