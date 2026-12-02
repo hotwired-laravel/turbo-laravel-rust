@@ -23,10 +23,9 @@
 //! Every action except `refresh` has an `_all` variant, such as [`remove_all`], that takes a CSS
 //! selector and changes every element it matches. [`action`] builds a custom stream action.
 
-use std::fmt::Write as _;
-
 use laravel::http::{IntoResponse, Response};
-use laravel::view::{Html, View};
+use laravel::view::minijinja::HtmlEscape;
+use laravel::view::{Attributes, Html, View};
 
 /// The media type of a Turbo Stream response, which Turbo also sends in `Accept` when it can
 /// handle one.
@@ -96,7 +95,7 @@ impl Content {
         Ok(match self {
             Self::View(view) => view.render()?.into_string(),
             Self::Html(html) => html.as_str().to_owned(),
-            Self::Text(text) => escape(text),
+            Self::Text(text) => HtmlEscape(text).to_string(),
         })
     }
 }
@@ -213,28 +212,28 @@ impl Stream {
     ///
     /// # Errors
     ///
-    /// Fails when the stream's content is a view that can't render.
+    /// Fails when the stream's content is a view that can't render, or an attribute's name isn't
+    /// valid, such as a name with a space or a quote.
     pub fn render(&self) -> laravel::Result<Html> {
-        let mut markup = String::new();
-        write!(markup, "<turbo-stream action=\"{}\"", escape(&self.action)).expect("writing to a String");
+        let mut attributes = Attributes::new();
+        attributes.insert("action", self.action.as_str())?;
         match &self.selector {
-            Some(Selector::Id(id)) => write!(markup, " target=\"{}\"", escape(id)),
-            Some(Selector::Css(selector)) => write!(markup, " targets=\"{}\"", escape(selector)),
-            None => Ok(()),
+            Some(Selector::Id(id)) => attributes.insert("target", id.as_str())?,
+            Some(Selector::Css(selector)) => attributes.insert("targets", selector.as_str())?,
+            None => {}
         }
-        .expect("writing to a String");
         for (name, value) in &self.attributes {
-            write!(markup, " {}=\"{}\"", escape(name), escape(value)).expect("writing to a String");
+            attributes.insert(name, value.as_str())?;
         }
-        markup.push('>');
-        if let Some(content) = &self.content {
-            markup.push_str("<template>");
-            markup.push_str(&content.render()?);
-            markup.push_str("</template>");
-        }
-        markup.push_str("</turbo-stream>");
 
-        Ok(Html::raw(markup))
+        let content = match &self.content {
+            Some(content) => format!("<template>{}</template>", content.render()?),
+            None => String::new(),
+        };
+
+        Ok(Html::raw(format!(
+            "<turbo-stream {attributes}>{content}</turbo-stream>"
+        )))
     }
 }
 
@@ -310,22 +309,6 @@ fn respond(markup: laravel::Result<Html>) -> Response {
         Ok(html) => html.into_response().with_header("content-type", CONTENT_TYPE),
         Err(error) => error.into_response(),
     }
-}
-
-/// Escapes text for HTML content and double-quoted attributes.
-pub(crate) fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for character in text.chars() {
-        match character {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            other => escaped.push(other),
-        }
-    }
-    escaped
 }
 
 macro_rules! content_actions {
@@ -458,7 +441,7 @@ mod tests {
     fn text_is_escaped_and_html_is_not() {
         assert_eq!(
             render(&update("x", "<b>\"Tom\" & 'Jerry'</b>")),
-            r#"<turbo-stream action="update" target="x"><template>&lt;b&gt;&quot;Tom&quot; &amp; &#39;Jerry&#39;&lt;/b&gt;</template></turbo-stream>"#
+            r#"<turbo-stream action="update" target="x"><template>&lt;b&gt;&quot;Tom&quot; &amp; &#x27;Jerry&#x27;&lt;&#x2f;b&gt;</template></turbo-stream>"#
         );
         assert_eq!(
             render(&update("x", Html::raw("<b>bold</b>"))),
@@ -472,6 +455,11 @@ mod tests {
             render(&remove("a\"><script>")),
             r#"<turbo-stream action="remove" target="a&quot;&gt;&lt;script&gt;"></turbo-stream>"#
         );
+    }
+
+    #[test]
+    fn invalid_attribute_names_fail_to_render() {
+        assert!(action("x").attr("onload=\"alert(1)\" data-x", "y").render().is_err());
     }
 
     #[test]
