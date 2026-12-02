@@ -216,8 +216,9 @@ pub async fn store(request: Request, post: Post, Valid(form): Valid<StoreComment
 }
 ```
 
-The `<turbo-stream>` markup is built in Rust, with every attribute escaped. Only the content goes through views, so
-streams work without MiniJinja.
+The `<turbo-stream>` markup is built in Rust. The tag uses `laravel::view::Attributes`, which escapes values the way
+templates do and rejects invalid attribute names. Text content goes through MiniJinja's `HtmlEscape` (laravel's own
+`escape` is in an internal crate), so the package needs laravel's `minijinja` feature.
 
 ---
 
