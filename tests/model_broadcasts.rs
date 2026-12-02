@@ -1,6 +1,7 @@
 use laravel::broadcast::{self, BroadcastFake};
 use laravel::model::{self, create, model, update};
 use laravel::testing::prelude::*;
+use turbo::Broadcasting;
 use turbo::broadcast::EVENT_NAME;
 
 #[turbo::record_identifier]
@@ -26,6 +27,15 @@ pub struct Comment {
 #[model]
 pub struct Note {
     pub id: i64,
+    pub body: String,
+}
+
+// `manual` keeps the options for `Broadcasting`, without broadcasting on model events.
+#[turbo::broadcasts(to = Post, manual)]
+#[model(table = "comments")]
+pub struct Remark {
+    pub id: i64,
+    pub post_id: i64,
     pub body: String,
 }
 
@@ -127,5 +137,134 @@ async fn quiet_changes_dont_broadcast(_app: Application) -> laravel::Result<()> 
     model::without_events(async { create!(Note { body: "Hi" }).await }).await?;
 
     assert!(messages(&fake).is_empty());
+    Ok(())
+}
+
+fn bodies(fake: &BroadcastFake) -> Vec<String> {
+    messages(fake).into_iter().map(|(_, message)| message).collect()
+}
+
+#[laravel::test(app = app)]
+async fn models_broadcast_streams_by_hand(_app: Application) -> laravel::Result<()> {
+    let post = create!(Post {
+        title: "Hello",
+        slug: "hello"
+    })
+    .await?;
+    let comment = model::without_events(async {
+        create!(Comment {
+            post_id: post.id,
+            body: "Hi"
+        })
+        .await
+    })
+    .await?;
+    let id = comment.id;
+    let fake = broadcast::fake();
+
+    comment.broadcast_append().await?;
+    comment.broadcast_prepend().await?;
+    comment.broadcast_before("comment_1").await?;
+    comment.broadcast_after("comment_1").await?;
+    comment.broadcast_replace().morph().await?;
+    comment.broadcast_update().await?;
+    comment.broadcast_remove().await?;
+    comment.broadcast_refresh().await?;
+    comment.broadcast_action("highlight").attr("color", "yellow").await?;
+    comment.broadcast_action("append").content("x").await?;
+
+    let partial = format!(r#"<template><div id="comment_{id}">Hi</div></template>"#);
+    assert_eq!(
+        bodies(&fake),
+        [
+            format!(r#"<turbo-stream action="append" target="comments">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="prepend" target="comments">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="before" target="comment_1">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="after" target="comment_1">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="replace" target="comment_{id}" method="morph">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="update" target="comment_{id}">{partial}</turbo-stream>"#),
+            format!(r#"<turbo-stream action="remove" target="comment_{id}"></turbo-stream>"#),
+            r#"<turbo-stream action="refresh"></turbo-stream>"#.to_owned(),
+            format!(r#"<turbo-stream action="highlight" target="comment_{id}" color="yellow"></turbo-stream>"#),
+            r#"<turbo-stream action="append" target="comments"><template>x</template></turbo-stream>"#.to_owned(),
+        ]
+    );
+    assert!(
+        messages(&fake)
+            .iter()
+            .all(|(channels, _)| channels == &[format!("private-posts.{}", post.id)])
+    );
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn manual_broadcasts_can_go_elsewhere_and_be_cancelled(_app: Application) -> laravel::Result<()> {
+    let post = create!(Post {
+        title: "Hello",
+        slug: "hello"
+    })
+    .await?;
+    let note = model::without_events(async { create!(Note { body: "Hi" }).await }).await?;
+    let fake = broadcast::fake();
+
+    note.broadcast_remove().to(&post).await?;
+    note.broadcast_remove().cancel_if(true).await?;
+
+    assert_eq!(messages(&fake)[0].0, [format!("private-posts.{}", post.id)]);
+    assert_eq!(messages(&fake).len(), 1);
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn record_identifiers_broadcast_with_the_defaults(_app: Application) -> laravel::Result<()> {
+    let post = create!(Post {
+        title: "Hello",
+        slug: "hello"
+    })
+    .await?;
+    let fake = broadcast::fake();
+
+    post.broadcast_replace().await?;
+
+    assert_eq!(
+        messages(&fake),
+        [(
+            vec![format!("private-posts.{}", post.id)],
+            format!(
+                r#"<turbo-stream action="replace" target="post_{0}"><template><article id="post_{0}">Hello</article></template></turbo-stream>"#,
+                post.id
+            ),
+        )]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn manual_models_dont_broadcast_on_events(_app: Application) -> laravel::Result<()> {
+    let post = create!(Post {
+        title: "Hello",
+        slug: "hello"
+    })
+    .await?;
+    let fake = broadcast::fake();
+
+    let remark = create!(Remark {
+        post_id: post.id,
+        body: "Hi"
+    })
+    .await?;
+    assert!(messages(&fake).is_empty());
+
+    remark.broadcast_remove().await?;
+    assert_eq!(
+        messages(&fake),
+        [(
+            vec![format!("private-posts.{}", post.id)],
+            format!(
+                r#"<turbo-stream action="remove" target="remark_{}"></turbo-stream>"#,
+                remark.id
+            ),
+        )]
+    );
     Ok(())
 }

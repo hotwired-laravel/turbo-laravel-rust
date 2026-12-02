@@ -28,6 +28,7 @@ pub mod stream;
 mod views;
 
 pub use crate::broadcast::{PendingBroadcast, channel};
+pub use crate::broadcasts::Broadcasting;
 pub use crate::config::TurboConfig;
 pub use crate::middleware::Middleware;
 pub use crate::provider::TurboServiceProvider;
@@ -91,6 +92,8 @@ pub mod __private {
 /// - `action = prepend`: put a new model at the start of the target.
 /// - `refresh`: send a `refresh` stream on every change instead.
 /// - `public` or `presence`: the channel's visibility, instead of private.
+/// - `manual`: don't broadcast on model events. The options still apply to [`Broadcasting`]'s
+///   methods, as in `comment.broadcast_append().await?`.
 ///
 /// Write it above `#[model]`. It identifies the model like [`record_identifier`], so `dom_id` and
 /// `dom_class` work in templates (and the partial) without that attribute as well. Silence a change with
