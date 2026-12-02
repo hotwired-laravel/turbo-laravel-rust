@@ -26,6 +26,7 @@ mod provider;
 pub mod record;
 mod request;
 pub mod stream;
+pub mod testing;
 mod views;
 
 pub use crate::broadcast::{PendingBroadcast, channel};

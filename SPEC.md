@@ -669,7 +669,8 @@ async fn creating_a_comment_broadcasts(app: Application) -> laravel::Result<()> 
 | Single stream | `.action(a)`, `.target(t)`, `.targets(t)`, `.attr(k, v)`, `.see(text)`, `.channel(c)` (broadcasts only) |
 | `BroadcastFake` | `.assert_turbo_stream_broadcasted(\|s\| …)`, `.assert_turbo_stream_broadcasted_times(n, \|s\| …)`, `.assert_no_turbo_stream_broadcasted()` |
 
-The method names will be matched to laravel-rust's actual test client API as each one is implemented.
+`StreamAssertions` methods take and return `self`, so a chain reads top to bottom. A failed assertion lists every
+stream it found. `.native()` sends a `Hotwire Native` User-Agent.
 
 ---
 
