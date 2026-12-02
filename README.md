@@ -255,8 +255,8 @@ change with laravel's `.quietly()`, `delete_quietly()` or `model::without_events
 
 ### Broadcasting by hand
 
-Models with `#[turbo::broadcasts]` or `#[turbo::record_identifier]` broadcast their own streams. Each method returns
-the same pending broadcast as `broadcast_to`, so it chains the same way:
+Models with `#[turbo::broadcasts]` broadcast their own streams, with its options; add `manual` to broadcast only by
+hand. Each method returns the same pending broadcast as `broadcast_to`, so it chains the same way:
 
 ```rust
 use turbo::Broadcasting;
