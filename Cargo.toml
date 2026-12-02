@@ -1,0 +1,30 @@
+[package]
+name = "turbo-laravel-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Turbo for Laravel Rust: streams, frames, broadcasting and Hotwire Native"
+license = "MIT"
+repository = "https://github.com/hotwired-laravel/turbo-laravel-rust"
+homepage = "https://turbo.hotwired.dev"
+readme = "README.md"
+keywords = ["turbo", "hotwire", "laravel", "html-over-the-wire"]
+categories = ["web-programming", "web-programming::http-server"]
+publish = false
+
+# Code writes `use turbo::…`, whatever the package is called.
+[lib]
+name = "turbo"
+
+[workspace]
+members = ["macros"]
+
+[dependencies]
+laravel-rust = { version = "0.1", default-features = false, features = ["database"] }
+
+[dev-dependencies]
+laravel-rust = { version = "0.1", default-features = false, features = ["database-sqlite", "minijinja"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

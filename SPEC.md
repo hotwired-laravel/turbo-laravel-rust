@@ -1,0 +1,640 @@
+# Turbo for Laravel Rust — Specification
+
+This crate brings [Turbo](https://turbo.hotwired.dev) to [Laravel Rust](https://laravel.com/rust) applications. It is a
+rewrite of the PHP [`hotwired-laravel/turbo-laravel`](https://github.com/hotwired-laravel/turbo-laravel) package, keeping
+the parts that are useful in a Laravel Rust app and reshaping them so the code reads like any other Rust code.
+
+This document records every design decision. Each pull request implements one or more sections and links back here.
+
+## Contents
+
+1. [Goals and non-goals](#1-goals-and-non-goals)
+2. [Package shape](#2-package-shape)
+3. [Turbo Streams](#3-turbo-streams)
+4. [Request detection](#4-request-detection)
+5. [Middleware](#5-middleware)
+6. [Record identifiers (`dom_id` / `dom_class`)](#6-record-identifiers-dom_id--dom_class)
+7. [Template helpers](#7-template-helpers)
+8. [Broadcasting](#8-broadcasting)
+9. [Model broadcasting (`#[derive(Broadcasts)]`)](#9-model-broadcasting-derivebroadcasts)
+10. [Hotwire Native](#10-hotwire-native)
+11. [Testing helpers](#11-testing-helpers)
+12. [Frontend setup](#12-frontend-setup)
+13. [Delivery plan](#13-delivery-plan)
+14. [Later](#14-later)
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+
+- It's a Laravel Rust package, built by following the [package development guide](https://laravel.com/rust/docs/packages).
+  It's tied to Laravel and isn't framework-agnostic.
+- The API reads like idiomatic Rust: typed constructors, chained modifiers, extractors, extension traits and derives.
+  There are no facades and no global helpers.
+- Names stay close to the PHP package where that helps people move between the two, such as `.turbo()` and
+  `assert_turbo_stream()`.
+
+**Kept from the PHP package**
+
+| Area | PHP | Here |
+| --- | --- | --- |
+| Stream responses | `turbo_stream()->append(...)` | `turbo::stream::append(...)` |
+| Request detection | `$request->wantsTurboStream()` | `request.wants_turbo_stream()` |
+| Middleware | `TurboMiddleware` | `turbo::Middleware` |
+| Record identifiers | `dom_id($post)`, `dom_class($post)` | `post.dom_id()`, `{{ dom_id(post) }}` |
+| Blade components | `<x-turbo::frame>`, `<x-turbo::stream-from>`, … | MiniJinja functions and a `frame` macro |
+| Broadcasting | `$post->broadcastAppend()`, `TurboStream::broadcastAppend()` | `stream::append(...).broadcast_to(&post)` |
+| Model broadcasting | `use Broadcasts;` | `#[derive(turbo::Broadcasts)]` |
+| Hotwire Native | `recedeOrRedirectTo(...)` | `native.recede_or(redirect!(...))` |
+| Testing | `InteractsWithTurbo`, `assertTurboStream()` | `turbo::testing::prelude::*` |
+
+**Dropped (for now)**
+
+- `Limiter` (debouncing broadcasts)
+- The install command and Boost skills. Installing works differently in Laravel Rust, so both come later.
+- Facades, global helpers, `Features`, `NamesResolver`
+- `turbo::or(stream, redirect)`. Handlers use an explicit `if` instead. We may revisit this.
+
+---
+
+## 2. Package shape
+
+### Crate
+
+- The package is named `turbo-laravel-rust`, with `[lib] name = "turbo"`, so code writes `use turbo::…`.
+- It's a workspace with `macros/` (`turbo-laravel-rust-macros`, re-exported by `turbo`), the same layout as
+  `inertia-laravel-rust`.
+- It depends on `laravel-rust` with `default-features = false, features = ["database"]`. `database` is needed for
+  model events. `minijinja` is only enabled in `[dev-dependencies]`.
+- There are no optional Cargo features in v1. `turbo::testing` is always compiled, just as `laravel::testing` is.
+
+### Layout
+
+```
+src/
+  lib.rs          crate docs, re-exports
+  provider.rs     TurboServiceProvider
+  config.rs       TurboConfig
+  stream.rs       stream builders, Content, Streams, IntoResponse
+  request.rs      RequestExt
+  middleware.rs   turbo::Middleware
+  record.rs       DomId, the record registry
+  broadcast.rs    broadcast_to, channel::{public, presence}, IntoChannels
+  native.rs       Native extractor, native routes
+  views.rs        MiniJinja functions
+  testing.rs      testing extension traits, prelude
+macros/
+  src/lib.rs      #[record_identifier], #[derive(Broadcasts)]
+resources/views/
+  stream.html     the <turbo-stream> template
+  components.html the frame macro
+```
+
+### Service provider
+
+Applications install the package by registering its provider:
+
+```rust
+// src/app.rs
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(turbo::TurboServiceProvider);
+    })
+```
+
+The provider does the following:
+
+| Hook | Registers |
+| --- | --- |
+| `config` | `config.discover(env!("CARGO_CRATE_NAME"), env)` for `TurboConfig` |
+| `register` → `middleware()` | `turbo::Middleware` appended to the `web` group |
+| `register` → `views()` | the `turbo` view namespace (embedded `resources/views`) and the MiniJinja functions |
+| `register` → `routing()` | the Hotwire Native routes, when `native_routes` is on |
+| `register` → `events()` | the listeners generated by `#[derive(Broadcasts)]`, collected from the inventory |
+
+An application removes the middleware with `web.remove::<turbo::Middleware>()`. It overrides package views at
+`resources/views/vendor/turbo/…`.
+
+### Configuration
+
+```rust
+#[derive(Debug, Clone, Section)]
+pub struct TurboConfig {
+    /// Register `/recede_historical_location`, `/resume_historical_location` and `/refresh_historical_location`.
+    #[env("TURBO_NATIVE_ROUTES", default = true)]
+    pub native_routes: bool,
+    /// Send failed validation redirects from Turbo Frame requests to the matching form route (see §5).
+    #[env("TURBO_FRAME_REDIRECTS", default = true)]
+    pub frame_redirects: bool,
+}
+```
+
+---
+
+## 3. Turbo Streams
+
+### Builders
+
+Each action is a typed constructor that returns a `Stream`. Modifiers chain on the result.
+
+```rust
+use turbo::stream;
+
+stream::append("comments", html)                  // <turbo-stream action="append" target="comments">
+stream::prepend("comments", html)
+stream::replace(&post, html)                      // target = post.dom_id() → "post_42"
+stream::replace(&post, html).morph()              // method="morph"
+stream::update("counter", count.to_string())
+stream::update(&post, html).morph()
+stream::before("comment_7", html)
+stream::after("comment_7", html)
+stream::remove(&comment)                          // no content
+stream::refresh()                                 // <turbo-stream action="refresh">
+stream::refresh().morph().preserve_scroll()       // method="morph" scroll="preserve"
+```
+
+**CSS selectors.** Every action except `refresh` has an `_all` variant that sets `targets` instead of `target`:
+
+```rust
+stream::remove_all(".notification")
+stream::update_all(".unread-count", count.to_string())
+stream::append_all(".feed", html)
+```
+
+**Custom actions.** `stream::action` is the escape hatch for Turbo custom actions:
+
+```rust
+stream::action("console_log").attr("message", "hi")
+stream::action("highlight").target(&comment).content(html)
+stream::action("highlight").targets(".comment").attr("color", "yellow")
+```
+
+**Extra attributes.** `.attr(name, value)` is available on every stream.
+
+### Targets
+
+The target argument is `impl Into<Target>`. It's implemented for `&str`, `String` and any `&M` where `M: DomId` (§6),
+so a model can be passed directly and its `dom_id` becomes the target.
+
+### Content
+
+Content is `impl Into<turbo::Content>`, implemented for the following:
+
+| Type | Rendered as |
+| --- | --- |
+| `laravel::view::View` | the rendered view; `view(...).fragment("form")` renders a single block |
+| `laravel::view::Html` | raw HTML, unescaped |
+| `String` / `&str` | text, HTML-escaped |
+
+```rust
+stream::append("comments", view("comments.partials.comment", data! { comment }))
+stream::replace("post_form", view("posts.create", data! { errors }).fragment("form"))
+stream::update("counter", count.to_string())
+```
+
+### Responses
+
+`Stream` and `Streams` implement `IntoResponse` with `Content-Type: text/vnd.turbo-stream.html; charset=utf-8`.
+`turbo::streams([...])` combines several streams into one response.
+
+```rust
+use turbo::{RequestExt, stream};
+
+pub async fn store(request: Request, post: Post, Valid(form): Valid<StoreComment>) -> laravel::Result<Response> {
+    let comment = create!(Comment { post: &post, body: form.body }).await?;
+
+    if request.wants_turbo_stream() {
+        return Ok(turbo::streams([
+            stream::append("comments", view("comments.partials.comment", data! { comment })),
+            stream::update(post.dom_id_with("comments_count"), post.comments_count.to_string()),
+        ])
+        .into_response());
+    }
+
+    Ok(redirect!(posts::show, &post).into_response())
+}
+```
+
+The `<turbo-stream>` markup comes from the `turbo::stream` view (`resources/views/stream.html`), so applications can
+override it.
+
+---
+
+## 4. Request detection
+
+An extension trait on `laravel::http::Request`:
+
+```rust
+use turbo::RequestExt;
+
+request.wants_turbo_stream()          // Accept contains text/vnd.turbo-stream.html
+request.turbo_frame()                 // Option<&str>, from the Turbo-Frame header
+request.was_from_turbo_frame("comments")   // the Turbo-Frame header equals "comments"
+request.turbo_request_id()            // Option<&str>, from X-Turbo-Request-Id
+request.is_native()                   // see §10
+```
+
+---
+
+## 5. Middleware
+
+`turbo::Middleware` runs in the `web` group and has three jobs.
+
+**a) 302 → 303.** When a Turbo request (one that accepts turbo streams) that isn't a GET gets a `302 Found`, the
+middleware rewrites it to a `303 See Other`, so Turbo follows the redirect with a GET.
+
+**b) Frame validation redirects.** When a Turbo Frame request fails validation, laravel-rust redirects back with errors
+and old input flashed. But "back" is the Referer, which is the page around the frame, not the form. The middleware
+rewrites the destination when all of these hold:
+
+- the request has a `Turbo-Frame` header,
+- the response is a redirect,
+- the session has flashed validation errors,
+- the current route's handler has a sibling form route in the route table.
+
+The sibling is found by handler path, which is how laravel-rust identifies routes, and filled with the same route
+parameters:
+
+| Current handler | Redirects to |
+| --- | --- |
+| `…::store` | `…::create` |
+| `…::update` | `…::edit` |
+
+When no sibling route exists, the redirect is left alone. Two escape hatches:
+
+```rust
+turbo::Middleware::new().without_frame_redirects()
+turbo::Middleware::new().redirect_frame_failures(posts::publish, posts::edit)
+```
+
+`TurboConfig::frame_redirects = false` turns this off for the provider-registered middleware.
+
+**c) Request id.** The middleware stores `X-Turbo-Request-Id` in the request's context so `refresh` broadcasts sent
+during the request carry it (§8). That stops the page that made the change from refreshing itself.
+
+---
+
+## 6. Record identifiers (`dom_id` / `dom_class`)
+
+### In Rust
+
+`DomId` has a blanket implementation for every `laravel::model::Model`, built from `M::META.morph` and the model's
+key. No opt-in is needed on the Rust side.
+
+```rust
+use turbo::DomId;
+
+comment.dom_id()                    // "comment_7"
+comment.dom_id_with("edit")         // "edit_comment_7"
+Comment::new_dom_id()               // "new_comment"
+Comment::dom_class()                // "comment"
+Comment::dom_class_with("card")     // "card_comment"
+turbo::dom_id(&comment)             // same as comment.dom_id()
+```
+
+A model whose key isn't set yet (not persisted) produces `new_{morph}`, like PHP.
+
+### In templates: `#[turbo::record_identifier]`
+
+laravel-rust serializes a model into a template as a plain map, so a template can't tell which model it holds. Models
+opt in with an attribute macro written **above** `#[model]`:
+
+```rust
+#[turbo::record_identifier]
+#[model]
+pub struct Post {
+    pub id: i64,
+    pub title: String,
+    // …
+}
+```
+
+It expands to roughly:
+
+```rust
+#[model]
+#[serde(tag = "$model")]
+pub struct Post { /* … */ }
+
+laravel::__inventory::submit! {
+    turbo::__Record::new::<Post>()   // "Post" → META.morph, META.table, META.route_key
+}
+```
+
+- `#[model]` derives serde's `Serialize` and passes container `#[serde(...)]` attributes through, so the tag adds a
+  `"$model": "Post"` entry. This works alongside the flattened relations and `rename_all`.
+- The registry maps the struct name to the model's real `META`, so `#[model(table = …, morph = …, route_key = …)]`
+  overrides are respected.
+- `$model` isn't a valid Jinja identifier, so templates can't read it by accident. Loaded relations carry their own tag.
+- Side effect: `"$model": "Post"` also shows up in JSON and Inertia output for models that opt in.
+- If the macro is written below `#[model]` and the order matters, it gives a compile error that says where to put it.
+  PR 3 confirms whether the order matters.
+
+```html
+<article id="{{ dom_id(post) }}" class="{{ dom_class(post) }}">      {# post_42 / post #}
+  <turbo-frame id="{{ dom_id(post, 'comments') }}">                   {# comments_post_42 #}
+    {% for comment in post.comments %}
+      {% include "comments.partials.comment" %}
+    {% endfor %}
+  </turbo-frame>
+</article>
+```
+
+```html
+{# resources/views/comments/partials/comment.html #}
+<div id="{{ dom_id(comment) }}" class="{{ dom_class(comment, 'card') }}">   {# comment_7 / card_comment #}
+  {{ comment.body }}
+</div>
+```
+
+**Plain maps.** Calling `dom_id(value)` on a map without `$model` is a template error that says how to fix it. The
+two-string form works for anything:
+
+```html
+{{ dom_id("post", post) }}            {# post_42 — reads `id` from the map, or takes a plain key #}
+{{ dom_id("post", none) }}            {# new_post #}
+```
+
+A later improvement, not a dependency, would be for laravel-rust to attach model metadata to template values itself,
+removing the need for the attribute.
+
+---
+
+## 7. Template helpers
+
+Functions render tags that don't wrap content. Every helper except `dom_id` and `dom_class` has a `turbo_` prefix, so
+it can't clash with application functions.
+
+```html
+{{ dom_id(post) }}  {{ dom_id(post, "comments") }}  {{ dom_class(post) }}  {{ dom_class(post, "card") }}
+
+{{ turbo_stream_from(post) }}                    {# <turbo-echo-stream-source channel="posts.42" type="private"> #}
+{{ turbo_stream_from(post, type="public") }}
+{{ turbo_stream_from("dashboard") }}
+
+{{ turbo_refreshes_with(method="morph", scroll="preserve") }}   {# turbo-refresh-method + turbo-refresh-scroll meta #}
+{{ turbo_exempts_page_from_cache() }}            {# <meta name="turbo-cache-control" content="no-cache"> #}
+{{ turbo_exempts_page_from_preview() }}          {# <meta name="turbo-cache-control" content="no-preview"> #}
+{{ turbo_page_requires_reload() }}               {# <meta name="turbo-visit-control" content="reload"> #}
+{{ turbo_page_view_transition() }}               {# <meta name="view-transition" content="same-origin"> #}
+
+{% if is_native() %}…{% endif %}
+```
+
+The `frame` macro wraps content:
+
+```html
+{% from "turbo::components" import frame %}
+
+{% call frame(post, "comments", attrs={"src": route("comments::index", post), "loading": "lazy"}) %}
+  Loading…
+{% endcall %}
+{# <turbo-frame id="comments_post_42" src="…" loading="lazy">Loading…</turbo-frame> #}
+
+{% call frame("modal") %}{% endcall %}
+```
+
+The first argument is a model (identified as in §6) or a string id. The optional second argument is a `dom_id`
+prefix. `attrs` follows laravel-rust's component attribute conventions (`attributes(attrs)`).
+
+---
+
+## 8. Broadcasting
+
+Broadcasting uses `laravel::broadcast` (Reverb, queued delivery, held until the transaction commits, `to_others`).
+Every stream builder gets a `.broadcast_to(...)` terminal that returns a pending broadcast to `.await`.
+
+```rust
+use turbo::{channel, stream};
+
+stream::append("comments", view("comments.partials.comment", data! { comment }))
+    .broadcast_to(&post)                         // private-posts.42
+    .to_others()                                 // skips the X-Socket-Id sender
+    .await?;
+
+stream::remove(&comment).broadcast_to(channel::public(&post)).await?;    // posts.42
+stream::refresh().broadcast_to(channel::presence(&post)).await?;         // presence-posts.42
+stream::replace(&post, html).broadcast_to("dashboard").await?;           // private-dashboard
+stream::update("stats", html).broadcast_to([&post, &other]).await?;      // several channels
+```
+
+### Channel names
+
+`broadcast_to` takes `impl IntoChannels`:
+
+| Argument | Channel |
+| --- | --- |
+| `&M` where `M: Model` | private `{META.table}.{route_key}`, e.g. `private-posts.42` |
+| `channel::public(&post)` / `channel::presence(&post)` | the same name, with that visibility |
+| `&str` / `String` | private, the name as given |
+| `channel::public("lobby")` | public, the name as given |
+| arrays / `Vec` of the above | every channel |
+
+The convention matches laravel-rust's broadcasting guide, so channel authorization binds the model:
+
+```rust
+// src/routes/channels.rs
+channel.private("posts.{post}", async |user: Authenticated<User>, post: Post| post.team_id == user.team_id);
+```
+
+### Rendering and the payload
+
+The stream is rendered when it's dispatched, in the dispatching process, and sent as the broadcast payload under the
+event name the `turbo-echo-stream-source` element listens for. That's the same contract as the PHP package, so the
+existing JS element works unchanged.
+
+### Refresh deduplication
+
+A `refresh` stream broadcast during a request picks up the request's `X-Turbo-Request-Id` from the context stored by
+the middleware (§5c), and renders it as `request-id="…"`. `.request_id(None)` opts out, and `.request_id(Some(id))`
+sets it explicitly. Queued listeners (§9) carry the id with the job.
+
+---
+
+## 9. Model broadcasting (`#[derive(Broadcasts)]`)
+
+Models broadcast their own changes by hooking into laravel-rust [model events](https://laravel.com/rust/docs/models#events)
+(`Created<M>`, `Updated<M>`, `Deleted<M>`). There are no observers.
+
+```rust
+#[turbo::record_identifier]
+#[model]
+#[derive(turbo::Broadcasts)]
+#[broadcasts(to = post)]               // the belongs_to field `post_id` → posts.{post_id}; omit to use the model's own channel
+pub struct Comment {
+    pub id: i64,
+    pub post_id: i64,
+    pub body: String,
+    // …
+}
+```
+
+`Broadcasts` requires `#[turbo::record_identifier]` and gives a compile error that says so when it's missing.
+
+### Defaults
+
+| Event | Stream | Target | Content | Listener |
+| --- | --- | --- | --- | --- |
+| `Created<Comment>` | `append` | `comments` (the table) | `view("comments.partials.comment", data! { comment })` | queued |
+| `Updated<Comment>` | `replace` | `comment_7` (`dom_id`) | same partial | queued |
+| `Deleted<Comment>` | `remove` | `comment_7` (`dom_id`) | — | after commit, not queued |
+
+- The partial follows laravel-rust's [templates](https://laravel.com/rust/docs/templates) convention:
+  `{table}.partials.{morph}`. The model is passed under its morph name.
+- Queued listeners reload the model by key, so the broadcast renders the latest row. `Deleted` can't be queued
+  because the row is gone, so it runs right after the commit.
+- The listeners are registered by the provider through `events()`, from the inventory the derive submits to.
+
+### Overrides
+
+```rust
+#[broadcasts(
+    to = post,                       // or omit for the model's own channel
+    partial = "comments.partials.card",
+    target = "post_comments",
+    action = prepend,                // the Created action: append (default) | prepend
+    refresh,                         // send a single `refresh` stream on every event instead of streams
+    public,                          // or `presence`; default private
+)]
+```
+
+### Muting
+
+laravel-rust's existing tools turn auto-broadcasting off: `.quietly()` on `create!`/`update!`, `delete_quietly()`, and
+`model::without_events(async { … })`.
+
+---
+
+## 10. Hotwire Native
+
+### Extractor
+
+```rust
+use turbo::Native;
+
+pub async fn store(native: Native, Valid(form): Valid<StorePost>) -> laravel::Result<Redirect> {
+    let post = create!(Post { title: form.title }).await?;
+
+    Ok(native.recede_or(redirect!(posts::show, &post)).with("status", "Post created."))
+}
+```
+
+- `native.recede_or(redirect)`, `native.resume_or(redirect)`, `native.refresh_or(redirect)`. On a native request
+  they return a `Redirect` to the matching historical-location route. Otherwise they return the given redirect
+  unchanged. Both branches have the same type, and flash data carries over.
+- `native.is_native()` checks for a User-Agent containing `Hotwire Native`, or the legacy `Turbo Native`.
+- `request.is_native()` (via `RequestExt`) gives the same answer without the extractor.
+
+### Routes
+
+When `TurboConfig::native_routes` is on, the provider registers:
+
+| Route | Response |
+| --- | --- |
+| `GET /recede_historical_location` | `Recede…` placeholder page |
+| `GET /resume_historical_location` | `Resume…` placeholder page |
+| `GET /refresh_historical_location` | `Refresh…` placeholder page |
+
+The paths are the same as in PHP, so existing native apps work unchanged.
+
+---
+
+## 11. Testing helpers
+
+These are extension traits on laravel-rust's test request, test response and `BroadcastFake`, imported through a
+prelude:
+
+```rust
+use laravel::testing::prelude::*;
+use turbo::testing::prelude::*;
+
+#[laravel::test]
+async fn posting_a_comment_streams_it(app: Application) {
+    app.post("/posts/1/comments")
+        .turbo()                                   // PHP: $this->turbo()
+        .form([("body", "Hi")])
+        .await
+        .assert_turbo_stream()                     // PHP: assertTurboStream()
+        .count(2)
+        .has(|s| s.action("append").target("comments").see("Hi"))
+        .has(|s| s.action("update").target("comments_count"));
+
+    app.get("/posts/1").from_turbo_frame("comments").await.assert_ok();   // PHP: fromTurboFrame()
+    app.get("/posts/1").await.assert_not_turbo_stream();
+}
+
+#[laravel::test]
+async fn native_store_recedes(app: Application) {
+    app.post("/posts")
+        .native()                                  // PHP: hotwireNative()
+        .form([("title", "Hi")])
+        .await
+        .assert_redirect_recede()                  // also assert_redirect_resume / assert_redirect_refresh
+        .assert_session_has("status", "Post created.");
+}
+
+#[laravel::test]
+async fn creating_a_comment_broadcasts(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    create!(Comment { post_id: 1, body: "Hi" }).await?;
+
+    broadcasts.assert_turbo_stream_broadcasted(|s| {
+        s.channel("private-posts.1").action("append").target("comments")
+    });
+
+    Ok(())
+}
+```
+
+| Extension | Methods |
+| --- | --- |
+| Test request | `.turbo()`, `.from_turbo_frame(id)`, `.native()` |
+| Test response | `.assert_turbo_stream()` → matcher, `.assert_not_turbo_stream()`, `.assert_redirect_recede()`, `.assert_redirect_resume()`, `.assert_redirect_refresh()` |
+| Stream matcher | `.count(n)`, `.has(\|s\| …)`, `.missing(\|s\| …)` |
+| Single stream | `.action(a)`, `.target(t)`, `.targets(t)`, `.attr(k, v)`, `.see(text)`, `.channel(c)` (broadcasts only) |
+| `BroadcastFake` | `.assert_turbo_stream_broadcasted(\|s\| …)`, `.assert_turbo_stream_broadcasted_times(n, \|s\| …)`, `.assert_no_turbo_stream_broadcasted()` |
+
+The method names will be matched to laravel-rust's actual test client API as each one is implemented.
+
+---
+
+## 12. Frontend setup
+
+v1 has no install command. The README documents the setup:
+
+1. `npm install @hotwired/turbo @hotwired/turbo-laravel laravel-echo pusher-js`
+2. Import Turbo and the Echo stream source element in `resources/js/app.js`.
+3. Configure Echo for Reverb, following laravel-rust's broadcasting guide.
+4. Make sure the layout has the CSRF meta tag, so Turbo's form submissions pass `PreventRequestForgery`.
+
+---
+
+## 13. Delivery plan
+
+Every PR ships its own tests and links to its section here. PRs are stacked in this order:
+
+| # | PR | Sections | Depends on |
+| --- | --- | --- | --- |
+| 0 | Scaffold and spec (committed to `0.x`) | §1, §2 (provider stub, config, CI) | — |
+| 1 | Streams | §3 | 0 |
+| 2 | Request detection and middleware | §4, §5 | 1 |
+| 3 | Record identifiers | §6 | 0 |
+| 4 | Template helpers | §7 | 3 |
+| 5 | Broadcasting | §8 | 1, 2, 3 |
+| 6 | Model broadcasting | §9 | 5 |
+| 7 | Hotwire Native | §10 | 2 |
+| 8 | Testing helpers | §11 | 1, 5, 7 |
+| 9 | README and docs | §12, guides | all |
+
+---
+
+## 14. Later
+
+- `Limiter`-style debouncing for broadcasts.
+- An install command, through the provider's `commands()`.
+- Boost-style AI guidelines and skills.
+- `turbo::or(stream, redirect)`, if the explicit `if` gets repetitive.
+- laravel-rust attaching model metadata to template values, which would make `#[turbo::record_identifier]`
+  unnecessary.
