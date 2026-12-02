@@ -388,7 +388,7 @@ it can't clash with application functions.
 {{ turbo_page_requires_reload() }}               {# <meta name="turbo-visit-control" content="reload"> #}
 {{ turbo_page_view_transition() }}               {# <meta name="view-transition" content="same-origin"> #}
 
-{% if is_native() %}…{% endif %}
+{% if is_native() %}…{% endif %}      {# arrives with Hotwire Native (§10) #}
 ```
 
 The `frame` macro wraps content:
@@ -401,7 +401,7 @@ The `frame` macro wraps content:
 {% endcall %}
 {# <turbo-frame id="comments_post_42" src="…" loading="lazy">Loading…</turbo-frame> #}
 
-{% call frame("modal") %}{% endcall %}
+{{ frame("modal") }}                    {# no call block needed for an empty frame #}
 ```
 
 The first argument is a model (identified as in §6) or a string id. The optional second argument is a `dom_id`

@@ -35,6 +35,8 @@ impl ServiceProvider for TurboServiceProvider {
             web.prepend(middleware).append(CaptureSession);
         });
 
-        app.views().minijinja(crate::views::register);
+        app.views()
+            .namespace("turbo", laravel::embed!("resources/views"))
+            .minijinja(crate::views::register);
     }
 }

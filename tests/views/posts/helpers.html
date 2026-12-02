@@ -1,0 +1,10 @@
+{% from "turbo::components" import frame %}
+A{{ turbo_stream_from(post) }}
+B{{ turbo_stream_from(post, type="public") }}
+C{{ turbo_stream_from("dashboard") }}
+D{{ turbo_refreshes_with(method="morph", scroll="preserve") }}
+E{{ turbo_refreshes_with() }}
+F{{ turbo_exempts_page_from_cache() }}{{ turbo_exempts_page_from_preview() }}{{ turbo_page_requires_reload() }}{{ turbo_page_view_transition() }}
+G{% call frame(post, "comments", attrs={"src": "/posts/1/comments", "loading": "lazy"}) %}Loading…{% endcall %}
+H{{ frame("modal") }}
+I{% call frame(post) %}x{% endcall %}
