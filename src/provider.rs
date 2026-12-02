@@ -34,5 +34,7 @@ impl ServiceProvider for TurboServiceProvider {
         app.middleware().web(|web| {
             web.prepend(middleware).append(CaptureSession);
         });
+
+        app.views().minijinja(crate::views::register);
     }
 }

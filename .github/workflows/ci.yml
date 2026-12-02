@@ -33,8 +33,9 @@ jobs:
               with:
                   cache-on-failure: true
 
+            # laravel-rust's `database` feature needs a driver to compile, which an application picks...
             - name: Build the package alone
-              run: cargo build --workspace
+              run: cargo build -p turbo-laravel-rust --features laravel-rust/database-sqlite
 
             - name: Lint
               run: cargo clippy --workspace --all-targets -- -D warnings

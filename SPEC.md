@@ -66,8 +66,9 @@ This document records every design decision. Each pull request implements one or
 - The package is named `turbo-laravel-rust`, with `[lib] name = "turbo"`, so code writes `use turbo::…`.
 - It's a workspace with `macros/` (`turbo-laravel-rust-macros`, re-exported by `turbo`), the same layout as
   `inertia-laravel-rust`.
-- It depends on `laravel-rust` with `default-features = false`. `database` is enabled once record identifiers and model
-  events need it (PR 3). Enabling it without a driver doesn't compile, so CI builds the package alone, too. `minijinja` is only enabled in `[dev-dependencies]`.
+- It depends on `laravel-rust` with `default-features = false, features = ["database", "minijinja"]`: `database` for
+  models and model events, `minijinja` for the template functions. `database` needs a driver to compile, which the
+  application picks, so CI builds the package alone with `--features laravel-rust/database-sqlite`. `minijinja` is only enabled in `[dev-dependencies]`.
 - There are no optional Cargo features in v1. `turbo::testing` is always compiled, just as `laravel::testing` is.
 
 ### Layout
@@ -333,10 +334,11 @@ laravel::__inventory::submit! {
   `"$model": "Post"` entry. This works alongside the flattened relations and `rename_all`.
 - The registry maps the struct name to the model's real `META`, so `#[model(table = …, morph = …, route_key = …)]`
   overrides are respected.
+- `Target` takes `&str`, `String` and `&M` where `M: Model`. It can't also take `&String`, because that would overlap
+  with the model impl (laravel could implement `Model` for `String`); write `name.as_str()`.
 - `$model` isn't a valid Jinja identifier, so templates can't read it by accident. Loaded relations carry their own tag.
 - Side effect: `"$model": "Post"` also shows up in JSON and Inertia output for models that opt in.
-- If the macro is written below `#[model]` and the order matters, it gives a compile error that says where to put it.
-  PR 3 confirms whether the order matters.
+- Written below `#[model]`, it gives a compile error that says to write it above.
 
 ```html
 <article id="{{ dom_id(post) }}" class="{{ dom_class(post) }}">      {# post_42 / post #}

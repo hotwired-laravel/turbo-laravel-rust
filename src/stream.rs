@@ -45,7 +45,8 @@ enum Selector {
 
 /// The id of the element a stream changes.
 ///
-/// It's implemented for strings, so you may pass an element's id as `"comments"`.
+/// It's implemented for strings, so you may pass an element's id as `"comments"`, and for
+/// models, whose [`dom_id`](crate::DomId::dom_id) becomes the target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target(String);
 
@@ -69,9 +70,10 @@ impl From<String> for Target {
     }
 }
 
-impl From<&String> for Target {
-    fn from(id: &String) -> Self {
-        Self(id.clone())
+/// A model's [`dom_id`](crate::DomId::dom_id), as in `comment_7`.
+impl<M: laravel::model::Model> From<&M> for Target {
+    fn from(model: &M) -> Self {
+        Self(crate::DomId::dom_id(model))
     }
 }
 
