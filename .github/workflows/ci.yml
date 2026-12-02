@@ -33,6 +33,9 @@ jobs:
               with:
                   cache-on-failure: true
 
+            - name: Build the package alone
+              run: cargo build --workspace
+
             - name: Lint
               run: cargo clippy --workspace --all-targets -- -D warnings
 

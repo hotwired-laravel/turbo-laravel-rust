@@ -66,8 +66,8 @@ This document records every design decision. Each pull request implements one or
 - The package is named `turbo-laravel-rust`, with `[lib] name = "turbo"`, so code writes `use turbo::…`.
 - It's a workspace with `macros/` (`turbo-laravel-rust-macros`, re-exported by `turbo`), the same layout as
   `inertia-laravel-rust`.
-- It depends on `laravel-rust` with `default-features = false, features = ["database"]`. `database` is needed for
-  model events. `minijinja` is only enabled in `[dev-dependencies]`.
+- It depends on `laravel-rust` with `default-features = false`. `database` is enabled once record identifiers and model
+  events need it (PR 3). Enabling it without a driver doesn't compile, so CI builds the package alone, too. `minijinja` is only enabled in `[dev-dependencies]`.
 - There are no optional Cargo features in v1. `turbo::testing` is always compiled, just as `laravel::testing` is.
 
 ### Layout
