@@ -1,8 +1,8 @@
+use laravel::view::Attributes;
 use laravel::view::minijinja::value::{Kwargs, Value};
 use laravel::view::minijinja::{Environment, Error, ErrorKind};
 
 use crate::record::{TemplateRecord, template_dom_class, template_dom_id};
-use crate::stream::escape;
 
 /// Registers Turbo's template functions.
 pub(crate) fn register(environment: &mut Environment<'static>) {
@@ -62,10 +62,14 @@ fn turbo_stream_from(source: Value, kwargs: Kwargs) -> Result<Value, Error> {
         ));
     }
 
+    let mut attributes = Attributes::new();
+    attributes
+        .insert("channel", channel_name(&source)?)
+        .expect("a valid attribute name");
+    attributes.insert("type", kind).expect("a valid attribute name");
+
     Ok(markup(&format!(
-        r#"<turbo-echo-stream-source channel="{}" type="{}"></turbo-echo-stream-source>"#,
-        escape(&channel_name(&source)?),
-        escape(&kind),
+        "<turbo-echo-stream-source {attributes}></turbo-echo-stream-source>"
     )))
 }
 
