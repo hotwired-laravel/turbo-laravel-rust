@@ -419,7 +419,10 @@ fn parse_attributes(tag: &str) -> Vec<(String, String)> {
 fn unescape(value: &str) -> String {
     value
         .replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&#x27;", "'")
         .replace("&#39;", "'")
+        .replace("&#x2f;", "/")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&amp;", "&")
