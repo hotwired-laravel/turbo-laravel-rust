@@ -18,6 +18,7 @@
 #![warn(missing_docs)]
 
 pub mod broadcast;
+mod broadcasts;
 mod config;
 mod middleware;
 mod provider;
@@ -55,5 +56,44 @@ pub use turbo_laravel_rust_macros::record_identifier;
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::broadcasts::{__Kind, __Options, __created, __deleted, __updated};
     pub use crate::record::__Record;
 }
+
+/// Broadcasts a model's changes to the pages subscribed to its channel, with laravel's
+/// [model events](https://laravel.com/rust/docs/models#events).
+///
+/// ```ignore
+/// #[turbo::record_identifier]
+/// #[model]
+/// #[derive(turbo::Broadcasts)]
+/// #[broadcasts(to = Post)]          // the `post_id` column → posts.{post_id}
+/// pub struct Comment {
+///     pub id: i64,
+///     pub post_id: i64,
+///     pub body: String,
+/// }
+/// ```
+///
+/// | Event | Stream | Listener |
+/// | --- | --- | --- |
+/// | `Created<Comment>` | `append` `comments.partials.comment` into `comments` | queued |
+/// | `Updated<Comment>` | `replace` `comment_7` with the partial | queued |
+/// | `Deleted<Comment>` | `remove` `comment_7` | after the commit |
+///
+/// The partial gets the model under its morph name, as `comment`. Queued listeners reload the
+/// model, so the broadcast shows the latest row.
+///
+/// Options, in `#[broadcasts(..)]`:
+///
+/// - `to = Parent`: broadcast on the parent's channel, `{parent table}.{parent_id}`, instead of
+///   the model's own. `foreign_key = "author_id"` names another column.
+/// - `partial = "comments.partials.card"`: another view.
+/// - `target = "post_comments"`: the element a new model goes in, instead of the table's name.
+/// - `action = prepend`: put a new model at the start of the target.
+/// - `refresh`: send a `refresh` stream on every change instead.
+/// - `public` or `presence`: the channel's visibility, instead of private.
+///
+/// The derive needs `#[turbo::record_identifier]` above `#[model]`. Silence a change with
+/// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
+pub use turbo_laravel_rust_macros::Broadcasts;
