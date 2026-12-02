@@ -215,6 +215,10 @@ stream::refresh().broadcast_to(channel::presence(&post)).await?;
 stream::update("stats", html).broadcast_to("dashboard").await?;
 ```
 
+A pending broadcast is configured by chaining before it's awaited: `.to(channels)`, `.action(..)`, `.target(..)`,
+`.targets(..)`, `.content(..)`, `.attr(..)`, `.morph()`, `.preserve_scroll()`, `.to_others()`, `.now()`, `.cancel()`
+and `.cancel_if(..)`.
+
 A model's channel is `{table}.{route key}`, so authorize it in `src/routes/channels.rs` with model binding:
 
 ```rust
@@ -246,7 +250,25 @@ pub struct Comment {
 `#[turbo::broadcasts]` also identifies the model, as `#[turbo::record_identifier]` does, so it's the only attribute a
 broadcasting model needs. The partial gets the model as `comment`. Options: `to = Parent` (with `foreign_key = "…"`), `partial = "…"`,
 `target = "…"`, `action = prepend`, `refresh` (a `refresh` stream on every change) and `public` or `presence`.
-Silence a change with laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
+`manual` turns the automatic broadcasts off while keeping the other options for broadcasting by hand. Silence a single
+change with laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
+
+### Broadcasting by hand
+
+Models with `#[turbo::broadcasts]` or `#[turbo::record_identifier]` broadcast their own streams. Each method returns
+the same pending broadcast as `broadcast_to`, so it chains the same way:
+
+```rust
+use turbo::Broadcasting;
+
+comment.broadcast_append().to_others().await?;
+comment.broadcast_before("comment_3").await?;
+comment.broadcast_replace().morph().await?;
+comment.broadcast_remove().await?;
+comment.broadcast_refresh().await?;
+comment.broadcast_action("highlight").attr("color", "yellow").await?;
+comment.broadcast_append().to(&other_post).cancel_if(comment.is_draft).await?;
+```
 
 ## Hotwire Native
 
