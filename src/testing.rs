@@ -40,7 +40,10 @@ pub trait TestRequestExt: Sized {
     fn turbo(self) -> Self;
 
     /// Sends the request as if the Turbo Frame with this id made it.
-    #[expect(clippy::wrong_self_convention, reason = "named after the PHP package's `fromTurboFrame()`")]
+    #[expect(
+        clippy::wrong_self_convention,
+        reason = "named after the PHP package's `fromTurboFrame()`"
+    )]
     fn from_turbo_frame(self, id: &str) -> Self;
 
     /// Sends the request as a Hotwire Native app does.
