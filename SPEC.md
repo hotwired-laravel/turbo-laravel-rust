@@ -16,7 +16,7 @@ This document records every design decision. Each pull request implements one or
 6. [Record identifiers (`dom_id` / `dom_class`)](#6-record-identifiers-dom_id--dom_class)
 7. [Template helpers](#7-template-helpers)
 8. [Broadcasting](#8-broadcasting)
-9. [Model broadcasting (`#[derive(Broadcasts)]`)](#9-model-broadcasting-derivebroadcasts)
+9. [Model broadcasting (`#[turbo::broadcasts]`)](#9-model-broadcasting-turbobroadcasts)
 10. [Hotwire Native](#10-hotwire-native)
 11. [Testing helpers](#11-testing-helpers)
 12. [Frontend setup](#12-frontend-setup)
@@ -46,7 +46,7 @@ This document records every design decision. Each pull request implements one or
 | Record identifiers | `dom_id($post)`, `dom_class($post)` | `post.dom_id()`, `{{ dom_id(post) }}` |
 | Blade components | `<x-turbo::frame>`, `<x-turbo::stream-from>`, … | MiniJinja functions and a `frame` macro |
 | Broadcasting | `$post->broadcastAppend()`, `TurboStream::broadcastAppend()` | `stream::append(...).broadcast_to(&post)` |
-| Model broadcasting | `use Broadcasts;` | `#[derive(turbo::Broadcasts)]` |
+| Model broadcasting | `use Broadcasts;` | `#[turbo::broadcasts(..)]` |
 | Hotwire Native | `recedeOrRedirectTo(...)` | `native.recede_or(redirect!(...))` |
 | Testing | `InteractsWithTurbo`, `assertTurboStream()` | `turbo::testing::prelude::*` |
 
@@ -87,7 +87,7 @@ src/
   views.rs        MiniJinja functions
   testing.rs      testing extension traits, prelude
 macros/
-  src/lib.rs      #[record_identifier], #[derive(Broadcasts)]
+  src/lib.rs      #[record_identifier], #[broadcasts]
 resources/views/
   components.html the frame macro
 ```
@@ -484,16 +484,15 @@ sets it explicitly. Queued listeners (§9) carry the id with the job.
 
 ---
 
-## 9. Model broadcasting (`#[derive(Broadcasts)]`)
+## 9. Model broadcasting (`#[turbo::broadcasts]`)
 
 Models broadcast their own changes by hooking into laravel-rust [model events](https://laravel.com/rust/docs/models#events)
 (`Created<M>`, `Updated<M>`, `Deleted<M>`). There are no observers.
 
 ```rust
 #[turbo::record_identifier]
+#[turbo::broadcasts(to = Post)]        // the `post_id` column → posts.{post_id}; omit `to` for the model's own channel
 #[model]
-#[derive(turbo::Broadcasts)]
-#[broadcasts(to = Post)]               // the `post_id` column → posts.{post_id}; omit to use the model's own channel
 pub struct Comment {
     pub id: i64,
     pub post_id: i64,
@@ -502,7 +501,10 @@ pub struct Comment {
 }
 ```
 
-`Broadcasts` requires `#[turbo::record_identifier]` and gives a compile error that says so when it's missing.
+`#[turbo::broadcasts]` is an attribute macro, like `#[turbo::record_identifier]`: one attribute instead of a derive
+plus a helper attribute. It leaves the struct as it is and adds the listeners next to it. Write both above `#[model]`,
+in either order. It requires `#[turbo::record_identifier]` and gives a compile error that says so when it's missing,
+or when it's written below `#[model]`.
 
 ### Defaults
 
@@ -516,7 +518,7 @@ pub struct Comment {
   `{table}.partials.{morph}`. The model is passed under its morph name.
 - Queued listeners reload the model by key, so the broadcast renders the latest row. `Deleted` can't be queued
   because the row is gone, so it runs right after the commit.
-- The derive writes real `#[laravel::event::listener]` functions in the model's crate (queued ones for `Created` and
+- The attribute writes real `#[laravel::event::listener]` functions in the model's crate (queued ones for `Created` and
   `Updated`, a plain one for `Deleted`), so laravel discovers them like the app's own listeners, and queued jobs are
   named and registered the same way. Applications discover their `app` crate automatically. A model in another
   crate needs `events.discover("that_crate")`.
@@ -526,7 +528,7 @@ pub struct Comment {
 ### Overrides
 
 ```rust
-#[broadcasts(
+#[turbo::broadcasts(
     to = Post,                       // or omit for the model's own channel
     foreign_key = "author_id",       // with `to`: the column that holds the parent's key (default `post_id`)
     partial = "comments.partials.card",
@@ -670,7 +672,7 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 ## 14. Later
 
 - `Limiter`-style debouncing for broadcasts. laravel's queued listeners already support `debounce_for`, which
-  `#[broadcasts(debounce = …)]` could pass through.
+  `#[turbo::broadcasts(debounce = …)]` could pass through.
 - An install command, through the provider's `commands()`.
 - Boost-style AI guidelines and skills.
 - `turbo::or(stream, redirect)`, if the explicit `if` gets repetitive.

@@ -62,11 +62,24 @@ fn is_model(attr: &Attribute) -> bool {
 }
 
 /// Broadcasts a model's changes to the pages subscribed to its channel. See
-/// `turbo::Broadcasts` for the options.
-#[proc_macro_derive(Broadcasts, attributes(broadcasts))]
-pub fn derive_broadcasts(item: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(item as syn::DeriveInput);
-    broadcasts(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+/// `turbo::broadcasts` for the options.
+#[proc_macro_attribute]
+pub fn broadcasts(args: TokenStream, item: TokenStream) -> TokenStream {
+    let item = parse_macro_input!(item as ItemStruct);
+    let mut options = BroadcastOptions::default();
+    let parser = syn::meta::parser(|meta| options.parse(&meta));
+    parse_macro_input!(args with parser);
+
+    let listeners = options
+        .validate()
+        .and_then(|()| broadcast_listeners(&item, &options))
+        .unwrap_or_else(syn::Error::into_compile_error);
+
+    quote! {
+        #item
+        #listeners
+    }
+    .into()
 }
 
 #[derive(Default)]
@@ -80,66 +93,63 @@ struct BroadcastOptions {
     kind: Option<(&'static str, proc_macro2::Span)>,
 }
 
-fn broadcast_options(input: &syn::DeriveInput) -> syn::Result<BroadcastOptions> {
-    let mut options = BroadcastOptions::default();
-
-    for attr in input.attrs.iter().filter(|attr| attr.path().is_ident("broadcasts")) {
-        attr.parse_nested_meta(|meta| {
-            let span = meta
-                .path
-                .get_ident()
-                .map_or_else(proc_macro2::Span::call_site, syn::Ident::span);
-            if meta.path.is_ident("to") {
-                options.to = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("foreign_key") {
-                options.foreign_key = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("partial") {
-                options.partial = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("target") {
-                options.target = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("action") {
-                let action: syn::Ident = meta.value()?.parse()?;
-                options.prepend = match action.to_string().as_str() {
-                    "append" => false,
-                    "prepend" => true,
-                    _ => {
-                        return Err(syn::Error::new_spanned(
-                            action,
-                            "a new model is `append`ed or `prepend`ed",
-                        ));
-                    }
-                };
-            } else if meta.path.is_ident("refresh") {
-                options.refresh = true;
-            } else if meta.path.is_ident("public") || meta.path.is_ident("presence") || meta.path.is_ident("private") {
-                if options.kind.is_some() {
-                    return Err(meta.error("choose one of `private`, `public` or `presence`"));
+impl BroadcastOptions {
+    fn parse(&mut self, meta: &syn::meta::ParseNestedMeta<'_>) -> syn::Result<()> {
+        let span = meta
+            .path
+            .get_ident()
+            .map_or_else(proc_macro2::Span::call_site, syn::Ident::span);
+        if meta.path.is_ident("to") {
+            self.to = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("foreign_key") {
+            self.foreign_key = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("partial") {
+            self.partial = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("target") {
+            self.target = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("action") {
+            let action: syn::Ident = meta.value()?.parse()?;
+            self.prepend = match action.to_string().as_str() {
+                "append" => false,
+                "prepend" => true,
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        action,
+                        "a new model is `append`ed or `prepend`ed",
+                    ));
                 }
-                let kind = if meta.path.is_ident("public") {
-                    "Public"
-                } else if meta.path.is_ident("presence") {
-                    "Presence"
-                } else {
-                    "Private"
-                };
-                options.kind = Some((kind, span));
-            } else {
-                return Err(meta.error(
-                    "expected `to`, `foreign_key`, `partial`, `target`, `action`, `refresh`, `public` or `presence`",
-                ));
+            };
+        } else if meta.path.is_ident("refresh") {
+            self.refresh = true;
+        } else if meta.path.is_ident("public") || meta.path.is_ident("presence") || meta.path.is_ident("private") {
+            if self.kind.is_some() {
+                return Err(meta.error("choose one of `private`, `public` or `presence`"));
             }
-            Ok(())
-        })?;
+            let kind = if meta.path.is_ident("public") {
+                "Public"
+            } else if meta.path.is_ident("presence") {
+                "Presence"
+            } else {
+                "Private"
+            };
+            self.kind = Some((kind, span));
+        } else {
+            return Err(meta.error(
+                "expected `to`, `foreign_key`, `partial`, `target`, `action`, `refresh`, `public` or `presence`",
+            ));
+        }
+        Ok(())
     }
 
-    if options.foreign_key.is_some() && options.to.is_none() {
-        return Err(syn::Error::new_spanned(
-            options.foreign_key.as_ref(),
-            "`foreign_key` names the column that points at the `to` model: add `to = Parent`",
-        ));
+    fn validate(&self) -> syn::Result<()> {
+        if self.foreign_key.is_some() && self.to.is_none() {
+            return Err(syn::Error::new_spanned(
+                self.foreign_key.as_ref(),
+                "`foreign_key` names the column that points at the `to` model: add `to = Parent`",
+            ));
+        }
+        Ok(())
     }
-
-    Ok(options)
 }
 
 fn snake_case(name: &str) -> String {
@@ -157,17 +167,29 @@ fn snake_case(name: &str) -> String {
     snake
 }
 
-fn has_record_identifier(input: &syn::DeriveInput) -> bool {
-    input.attrs.iter().any(|attr| {
-        attr.path().is_ident("serde") && quote!(#attr).to_string().replace(' ', "").contains("tag=\"$model\"")
+/// Whether the model has `#[turbo::record_identifier]`: still to expand, when it's written below
+/// `#[turbo::broadcasts]`, or already expanded into its serde tag.
+fn has_record_identifier(item: &ItemStruct) -> bool {
+    item.attrs.iter().any(|attr| {
+        attr.path()
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "record_identifier")
+            || (attr.path().is_ident("serde") && quote!(#attr).to_string().replace(' ', "").contains("tag=\"$model\""))
     })
 }
 
-fn broadcasts(input: &syn::DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
-    let options = broadcast_options(input)?;
-    let name = &input.ident;
+fn broadcast_listeners(item: &ItemStruct, options: &BroadcastOptions) -> syn::Result<proc_macro2::TokenStream> {
+    let name = &item.ident;
 
-    if !has_record_identifier(input) {
+    if !item.attrs.iter().any(is_model) {
+        return Err(syn::Error::new_spanned(
+            name,
+            "`#[turbo::broadcasts]` broadcasts a model's changes: write it above `#[model]`",
+        ));
+    }
+
+    if !has_record_identifier(item) {
         return Err(syn::Error::new_spanned(
             name,
             "a broadcast model's partial identifies it with `dom_id`: write `#[turbo::record_identifier]` above `#[model]`",

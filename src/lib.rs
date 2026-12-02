@@ -66,8 +66,7 @@ pub mod __private {
 /// ```ignore
 /// #[turbo::record_identifier]
 /// #[model]
-/// #[derive(turbo::Broadcasts)]
-/// #[broadcasts(to = Post)]          // the `post_id` column → posts.{post_id}
+/// #[turbo::broadcasts(to = Post)]    // the `post_id` column → posts.{post_id}
 /// pub struct Comment {
 ///     pub id: i64,
 ///     pub post_id: i64,
@@ -84,7 +83,7 @@ pub mod __private {
 /// The partial gets the model under its morph name, as `comment`. Queued listeners reload the
 /// model, so the broadcast shows the latest row.
 ///
-/// Options, in `#[broadcasts(..)]`:
+/// Options:
 ///
 /// - `to = Parent`: broadcast on the parent's channel, `{parent table}.{parent_id}`, instead of
 ///   the model's own. `foreign_key = "author_id"` names another column.
@@ -94,6 +93,6 @@ pub mod __private {
 /// - `refresh`: send a `refresh` stream on every change instead.
 /// - `public` or `presence`: the channel's visibility, instead of private.
 ///
-/// The derive needs `#[turbo::record_identifier]` above `#[model]`. Silence a change with
+/// Write it above `#[model]`, next to `#[turbo::record_identifier]`, which it needs. Silence a change with
 /// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
-pub use turbo_laravel_rust_macros::Broadcasts;
+pub use turbo_laravel_rust_macros::broadcasts;

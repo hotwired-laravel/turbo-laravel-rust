@@ -12,19 +12,17 @@ pub struct Post {
 }
 
 #[turbo::record_identifier]
+#[turbo::broadcasts(to = Post)]
 #[model]
-#[derive(turbo::Broadcasts)]
-#[broadcasts(to = Post)]
 pub struct Comment {
     pub id: i64,
     pub post_id: i64,
     pub body: String,
 }
 
+#[turbo::broadcasts(partial = "notes.partials.card", target = "board", action = prepend, public)]
 #[turbo::record_identifier]
 #[model]
-#[derive(turbo::Broadcasts)]
-#[broadcasts(partial = "notes.partials.card", target = "board", action = prepend, public)]
 pub struct Note {
     pub id: i64,
     pub body: String,
