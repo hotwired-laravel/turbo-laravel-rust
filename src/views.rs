@@ -1,6 +1,6 @@
 use laravel::view::Attributes;
 use laravel::view::minijinja::value::{Kwargs, Value};
-use laravel::view::minijinja::{Environment, Error, ErrorKind};
+use laravel::view::minijinja::{Environment, Error, ErrorKind, State};
 
 use crate::record::{TemplateRecord, template_dom_class, template_dom_id};
 
@@ -18,6 +18,11 @@ pub(crate) fn register(environment: &mut Environment<'static>) {
     });
     environment.add_function("turbo_page_requires_reload", || {
         markup(r#"<meta name="turbo-visit-control" content="reload">"#)
+    });
+    environment.add_function("is_native", |state: &State| {
+        state
+            .lookup(crate::middleware::NATIVE)
+            .is_some_and(|native| native.is_true())
     });
     environment.add_function("turbo_page_view_transition", || {
         markup(r#"<meta name="view-transition" content="same-origin">"#)

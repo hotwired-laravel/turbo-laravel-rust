@@ -30,6 +30,10 @@ pub trait RequestExt {
     /// The id Turbo gives the request, from the `X-Turbo-Request-Id` header. A `refresh` stream
     /// that carries it doesn't refresh the page that made the request.
     fn turbo_request_id(&self) -> Option<&str>;
+
+    /// Whether the request comes from a [Hotwire Native](https://native.hotwired.dev) app: its
+    /// `User-Agent` contains `Hotwire Native`, or `Turbo Native` for older apps.
+    fn is_native(&self) -> bool;
 }
 
 impl RequestExt for Request {
@@ -47,5 +51,10 @@ impl RequestExt for Request {
 
     fn turbo_request_id(&self) -> Option<&str> {
         self.header("x-turbo-request-id").filter(|id| !id.is_empty())
+    }
+
+    fn is_native(&self) -> bool {
+        self.header("user-agent")
+            .is_some_and(|agent| agent.contains("Hotwire Native") || agent.contains("Turbo Native"))
     }
 }

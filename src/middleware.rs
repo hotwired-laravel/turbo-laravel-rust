@@ -10,6 +10,9 @@ use crate::RequestExt;
 /// The hidden context key that holds the request's `X-Turbo-Request-Id`.
 pub(crate) const REQUEST_ID: &str = "turbo.request_id";
 
+/// The view data that tells templates whether the request comes from a Hotwire Native app.
+pub(crate) const NATIVE: &str = "__turbo_native";
+
 /// Turbo's middleware for the `web` group. [`TurboServiceProvider`](crate::TurboServiceProvider)
 /// registers it.
 ///
@@ -23,6 +26,7 @@ pub(crate) const REQUEST_ID: &str = "turbo.request_id";
 ///   [`without_frame_redirects`](Self::without_frame_redirects) when a resource has no such pages.
 /// - It keeps the request's `X-Turbo-Request-Id` in the context, so `refresh` streams broadcast
 ///   while handling the request don't refresh the page that sent it.
+/// - It tells templates whether the request comes from a Hotwire Native app, for `is_native()`.
 ///
 /// The middleware runs before the session starts, so it sees the errors a failed validation
 /// flashes. Register it with [`prepend`](laravel::http::MiddlewareGroup::prepend):
@@ -114,6 +118,7 @@ impl LaravelMiddleware for Middleware {
         if let Some(id) = request.turbo_request_id() {
             context::add_hidden(REQUEST_ID, id.to_owned());
         }
+        laravel::view::share(NATIVE, request.is_native());
 
         let seen = Seen {
             turbo_visit: request.wants_turbo_stream() && request.method() != Method::GET,

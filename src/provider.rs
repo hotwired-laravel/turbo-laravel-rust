@@ -35,6 +35,14 @@ impl ServiceProvider for TurboServiceProvider {
             web.prepend(middleware).append(CaptureSession);
         });
 
+        if app.config().section::<TurboConfig>().native_routes {
+            app.routing().web(|route| {
+                route.get(crate::native::RECEDE_PATH, crate::native::recede);
+                route.get(crate::native::RESUME_PATH, crate::native::resume);
+                route.get(crate::native::REFRESH_PATH, crate::native::refresh);
+            });
+        }
+
         app.views()
             .namespace("turbo", laravel::embed!("resources/views"))
             .minijinja(crate::views::register);

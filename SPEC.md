@@ -387,7 +387,7 @@ it can't clash with application functions.
 {{ turbo_page_requires_reload() }}               {# <meta name="turbo-visit-control" content="reload"> #}
 {{ turbo_page_view_transition() }}               {# <meta name="view-transition" content="same-origin"> #}
 
-{% if is_native() %}…{% endif %}      {# arrives with Hotwire Native (§10) #}
+{% if is_native() %}…{% endif %}
 ```
 
 The `frame` macro wraps content:
@@ -593,10 +593,12 @@ pub async fn store(native: Native, Valid(form): Valid<StorePost>) -> laravel::Re
 ```
 
 - `native.recede_or(redirect)`, `native.resume_or(redirect)`, `native.refresh_or(redirect)`. On a native request
-  they return a `Redirect` to the matching historical-location route. Otherwise they return the given redirect
-  unchanged. Both branches have the same type, and flash data carries over.
+  they return a `Redirect` to the matching historical-location route, keeping the given redirect's query string (as
+  PHP does). Otherwise they return the given redirect unchanged. Both branches have the same type. Chain `.with(..)`
+  after `recede_or(..)` to flash data either way.
 - `native.is_native()` checks for a User-Agent containing `Hotwire Native`, or the legacy `Turbo Native`.
 - `request.is_native()` (via `RequestExt`) gives the same answer without the extractor.
+- In templates, `is_native()` reads a per-request view value that `turbo::Middleware` shares.
 
 ### Routes
 
