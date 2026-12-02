@@ -155,6 +155,12 @@ impl Stream {
         }
     }
 
+    /// Changes the stream's action.
+    pub(crate) fn with_action(mut self, action: &str) -> Self {
+        action.clone_into(&mut self.action);
+        self
+    }
+
     fn with_target(mut self, target: impl Into<Target>) -> Self {
         self.selector = Some(Selector::Id(target.into().0));
         self

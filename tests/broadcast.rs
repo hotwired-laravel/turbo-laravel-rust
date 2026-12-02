@@ -158,3 +158,55 @@ async fn broadcasts_can_skip_the_sender(app: Application) {
     let sent = fake.broadcast_named(EVENT_NAME);
     assert_eq!(sent[0].socket.as_deref(), Some("123.456"));
 }
+
+#[laravel::test(app = app)]
+async fn pending_broadcasts_can_be_configured(_app: Application) -> laravel::Result<()> {
+    let fake = broadcast::fake();
+
+    stream::append("comments", "Hi")
+        .broadcast_to("dashboard")
+        .to(channel::presence("room.1"))
+        .action("prepend")
+        .target("messages")
+        .content(laravel::view::Html::raw("<p>Hey</p>"))
+        .attr("data-kind", "chat")
+        .await?;
+    stream::update("a", "x")
+        .broadcast_to("dashboard")
+        .targets(".count")
+        .morph()
+        .await?;
+    stream::refresh().broadcast_to("dashboard").preserve_scroll().await?;
+
+    assert_eq!(
+        messages(&fake),
+        [
+            (
+                vec!["presence-room.1".to_owned()],
+                r#"<turbo-stream action="prepend" target="messages" data-kind="chat"><template><p>Hey</p></template></turbo-stream>"#.to_owned()
+            ),
+            (
+                vec!["private-dashboard".to_owned()],
+                r#"<turbo-stream action="update" targets=".count" method="morph"><template>x</template></turbo-stream>"#.to_owned()
+            ),
+            (
+                vec!["private-dashboard".to_owned()],
+                r#"<turbo-stream action="refresh" scroll="preserve"></turbo-stream>"#.to_owned()
+            ),
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn cancelled_broadcasts_arent_sent(_app: Application) -> laravel::Result<()> {
+    let fake = broadcast::fake();
+
+    stream::remove("a").broadcast_to("dashboard").cancel().await?;
+    stream::remove("b").broadcast_to("dashboard").cancel_if(true).await?;
+    stream::remove("c").broadcast_to("dashboard").cancel_if(false).await?;
+
+    let bodies: Vec<String> = messages(&fake).into_iter().map(|(_, message)| message).collect();
+    assert_eq!(bodies, [r#"<turbo-stream action="remove" target="c"></turbo-stream>"#]);
+    Ok(())
+}

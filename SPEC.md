@@ -448,6 +448,24 @@ The convention matches laravel-rust's broadcasting guide, so channel authorizati
 channel.private("posts.{post}", async |user: Authenticated<User>, post: Post| post.team_id == user.team_id);
 ```
 
+### Configuring a pending broadcast
+
+`PendingBroadcast` chains the same configuration as PHP's:
+
+| PHP | Rust |
+| --- | --- |
+| `->to($channel)`, `toPrivateChannel`, `toPresenceChannel` | `.to(channels)`, with `channel::private`/`presence`/`public` |
+| `->action()`, `->target()`, `->targets()` | `.action(name)`, `.target(t)`, `.targets(selector)` |
+| `->partial()`, `->view()`, `->content()` | `.content(view(..))`, `.content(html)`, `.content(text)` |
+| `->attributes([...])` | `.attr(name, value)`, once per attribute |
+| `->morph()`, `->method('morph')` | `.morph()` (and `.preserve_scroll()`) |
+| `->toOthers()` | `.to_others()` |
+| `->later()` | the default (queued); `.now()` publishes right away |
+| `->cancel()`, `->cancelIf($condition)` | `.cancel()`, `.cancel_if(bool)` |
+
+`lazyCancelIf` isn't needed: the broadcast is awaited where it's built, so `cancel_if` sees the current state. `fake()`
+is laravel's `broadcast::fake()`.
+
 ### Rendering and the payload
 
 The stream is rendered when the broadcast is awaited, in the awaiting process, and sent through

@@ -22,7 +22,7 @@ use std::pin::Pin;
 use laravel::model::Model;
 
 use crate::middleware::REQUEST_ID;
-use crate::stream::Stream;
+use crate::stream::{Content, Stream, Target};
 
 /// The name streams are broadcast under, which the `turbo-echo-stream-source` element listens for
 /// as `.turbo.stream`. Like laravel's one-off broadcasts, such as `export.progress`, it's a dotted
@@ -189,7 +189,23 @@ enum RequestId {
     Given(Option<String>),
 }
 
-/// A stream on its way to channels, which [`Stream::broadcast_to`] returns. Await it to send.
+/// A stream on its way to channels, which [`Stream::broadcast_to`] returns. Configure it by
+/// chaining, then await it to send.
+///
+/// ```no_run
+/// # async fn example() -> laravel::Result<()> {
+/// use turbo::{channel, stream};
+///
+/// stream::append("comments", "Hi")
+///     .broadcast_to("dashboard")
+///     .to(channel::presence("room.1"))
+///     .target("messages")
+///     .attr("data-kind", "chat")
+///     .to_others()
+///     .cancel_if(false)
+///     .await?;
+/// # Ok(()) }
+/// ```
 ///
 /// The stream renders when it's awaited, and laravel delivers it through a queued job, after the
 /// database transaction commits.
@@ -199,6 +215,7 @@ pub struct PendingBroadcast {
     channels: Vec<Channel>,
     to_others: bool,
     now: bool,
+    cancelled: bool,
     request_id: RequestId,
 }
 
@@ -220,12 +237,75 @@ impl Stream {
             channels: channels.into_channels(),
             to_others: false,
             now: false,
+            cancelled: false,
             request_id: RequestId::Current,
         }
     }
 }
 
 impl PendingBroadcast {
+    /// Broadcasts on these channels instead.
+    pub fn to(mut self, channels: impl IntoChannels) -> Self {
+        self.channels = channels.into_channels();
+        self
+    }
+
+    /// Changes the stream's action, such as `prepend` or a custom action.
+    pub fn action(mut self, action: &str) -> Self {
+        self.stream = self.stream.with_action(action);
+        self
+    }
+
+    /// Changes the element the stream changes, replacing any target or targets set before.
+    pub fn target(mut self, target: impl Into<Target>) -> Self {
+        self.stream = self.stream.target(target);
+        self
+    }
+
+    /// Changes the stream to every element that matches a CSS selector, replacing any target or
+    /// targets set before.
+    pub fn targets(mut self, selector: &str) -> Self {
+        self.stream = self.stream.targets(selector);
+        self
+    }
+
+    /// Changes what the stream puts on the page: a view, such as a partial, [`Html`] or text.
+    ///
+    /// [`Html`]: laravel::view::Html
+    pub fn content(mut self, content: impl Into<Content>) -> Self {
+        self.stream = self.stream.content(content);
+        self
+    }
+
+    /// Adds an attribute to the `<turbo-stream>` element, replacing one of the same name.
+    pub fn attr(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.stream = self.stream.attr(name, value);
+        self
+    }
+
+    /// Morphs the changed elements instead of replacing them: `method="morph"`.
+    pub fn morph(mut self) -> Self {
+        self.stream = self.stream.morph();
+        self
+    }
+
+    /// Keeps the scroll position when the page refreshes: `scroll="preserve"`.
+    pub fn preserve_scroll(mut self) -> Self {
+        self.stream = self.stream.preserve_scroll();
+        self
+    }
+
+    /// Doesn't send the broadcast: awaiting it does nothing.
+    pub fn cancel(self) -> Self {
+        self.cancel_if(true)
+    }
+
+    /// Doesn't send the broadcast when `condition` holds.
+    pub fn cancel_if(mut self, condition: bool) -> Self {
+        self.cancelled |= condition;
+        self
+    }
+
     /// Leaves out the browser that sent the current request, by its `X-Socket-Id`.
     pub fn to_others(mut self) -> Self {
         self.to_others = true;
@@ -275,6 +355,10 @@ impl IntoFuture for PendingBroadcast {
 
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
+            if self.cancelled {
+                return Ok(());
+            }
+
             let message = self.stream().render()?.into_string();
 
             for channel in self.channels {
