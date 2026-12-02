@@ -11,6 +11,7 @@ pub struct Post {
     pub slug: String,
 }
 
+// With `#[turbo::record_identifier]` as well, the model is identified once.
 #[turbo::record_identifier]
 #[turbo::broadcasts(to = Post)]
 #[model]
@@ -20,8 +21,8 @@ pub struct Comment {
     pub body: String,
 }
 
+// `#[turbo::broadcasts]` identifies the model on its own.
 #[turbo::broadcasts(partial = "notes.partials.card", target = "board", action = prepend, public)]
-#[turbo::record_identifier]
 #[model]
 pub struct Note {
     pub id: i64,

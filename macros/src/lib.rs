@@ -35,6 +35,17 @@ pub fn record_identifier(args: TokenStream, item: TokenStream) -> TokenStream {
         .into();
     }
 
+    let record = identify(&mut item);
+
+    quote! {
+        #item
+        #record
+    }
+    .into()
+}
+
+/// Adds the serde tag to a model and returns the code that registers it for the template helpers.
+fn identify(item: &mut ItemStruct) -> proc_macro2::TokenStream {
     let tag: Attribute = parse_quote!(#[serde(tag = "$model")]);
     item.attrs.push(tag);
 
@@ -42,13 +53,10 @@ pub fn record_identifier(args: TokenStream, item: TokenStream) -> TokenStream {
     let text = name.to_string();
 
     quote! {
-        #item
-
         ::laravel::__inventory::submit! {
             ::turbo::__private::__Record::new::<#name>(#text)
         }
     }
-    .into()
 }
 
 /// Whether the attribute is `#[model]`, or the `Serialize` derive that `#[model]` expands to when
@@ -61,11 +69,11 @@ fn is_model(attr: &Attribute) -> bool {
     attr.path().is_ident("derive") && quote!(#attr).to_string().contains("Serialize")
 }
 
-/// Broadcasts a model's changes to the pages subscribed to its channel. See
-/// `turbo::broadcasts` for the options.
+/// Broadcasts a model's changes to the pages subscribed to its channel, and identifies it like
+/// `#[turbo::record_identifier]`. See `turbo::broadcasts` for the options.
 #[proc_macro_attribute]
 pub fn broadcasts(args: TokenStream, item: TokenStream) -> TokenStream {
-    let item = parse_macro_input!(item as ItemStruct);
+    let mut item = parse_macro_input!(item as ItemStruct);
     let mut options = BroadcastOptions::default();
     let parser = syn::meta::parser(|meta| options.parse(&meta));
     parse_macro_input!(args with parser);
@@ -75,8 +83,16 @@ pub fn broadcasts(args: TokenStream, item: TokenStream) -> TokenStream {
         .and_then(|()| broadcast_listeners(&item, &options))
         .unwrap_or_else(syn::Error::into_compile_error);
 
+    // `#[turbo::record_identifier]` may be there too: identify the model only once.
+    let record = if has_record_identifier(&item) {
+        proc_macro2::TokenStream::new()
+    } else {
+        identify(&mut item)
+    };
+
     quote! {
         #item
+        #record
         #listeners
     }
     .into()
@@ -186,13 +202,6 @@ fn broadcast_listeners(item: &ItemStruct, options: &BroadcastOptions) -> syn::Re
         return Err(syn::Error::new_spanned(
             name,
             "`#[turbo::broadcasts]` broadcasts a model's changes: write it above `#[model]`",
-        ));
-    }
-
-    if !has_record_identifier(item) {
-        return Err(syn::Error::new_spanned(
-            name,
-            "a broadcast model's partial identifies it with `dom_id`: write `#[turbo::record_identifier]` above `#[model]`",
         ));
     }
 

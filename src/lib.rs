@@ -64,9 +64,8 @@ pub mod __private {
 /// [model events](https://laravel.com/rust/docs/models#events).
 ///
 /// ```ignore
-/// #[turbo::record_identifier]
-/// #[model]
 /// #[turbo::broadcasts(to = Post)]    // the `post_id` column → posts.{post_id}
+/// #[model]
 /// pub struct Comment {
 ///     pub id: i64,
 ///     pub post_id: i64,
@@ -93,6 +92,7 @@ pub mod __private {
 /// - `refresh`: send a `refresh` stream on every change instead.
 /// - `public` or `presence`: the channel's visibility, instead of private.
 ///
-/// Write it above `#[model]`, next to `#[turbo::record_identifier]`, which it needs. Silence a change with
+/// Write it above `#[model]`. It identifies the model like [`record_identifier`], so `dom_id` and
+/// `dom_class` work in templates (and the partial) without that attribute as well. Silence a change with
 /// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
 pub use turbo_laravel_rust_macros::broadcasts;

@@ -490,7 +490,6 @@ Models broadcast their own changes by hooking into laravel-rust [model events](h
 (`Created<M>`, `Updated<M>`, `Deleted<M>`). There are no observers.
 
 ```rust
-#[turbo::record_identifier]
 #[turbo::broadcasts(to = Post)]        // the `post_id` column → posts.{post_id}; omit `to` for the model's own channel
 #[model]
 pub struct Comment {
@@ -502,9 +501,11 @@ pub struct Comment {
 ```
 
 `#[turbo::broadcasts]` is an attribute macro, like `#[turbo::record_identifier]`: one attribute instead of a derive
-plus a helper attribute. It leaves the struct as it is and adds the listeners next to it. Write both above `#[model]`,
-in either order. It requires `#[turbo::record_identifier]` and gives a compile error that says so when it's missing,
-or when it's written below `#[model]`.
+plus a helper attribute. It adds the listeners next to the struct, and it also identifies the model the way
+`#[turbo::record_identifier]` does (the serde tag and the template registry), since the partials use
+`dom_id(comment)`. So a broadcasting model needs only this attribute. `#[turbo::record_identifier]` stays for models
+that don't broadcast but appear in `dom_id`/`dom_class`/`turbo_stream_from`. Writing both is allowed, in either
+order, and identifies the model once. It goes above `#[model]`, with a compile error that says so otherwise.
 
 ### Defaults
 
