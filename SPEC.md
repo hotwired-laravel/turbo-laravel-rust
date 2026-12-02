@@ -678,10 +678,12 @@ stream it found. `.native()` sends a `Hotwire Native` User-Agent.
 
 v1 has no install command. The README documents the setup:
 
-1. `npm install @hotwired/turbo @hotwired/turbo-laravel laravel-echo pusher-js`
-2. Import Turbo and the Echo stream source element in `resources/js/app.js`.
+1. `npm install @hotwired/turbo laravel-echo pusher-js`
+2. Copy `resources/js/turbo-echo-stream-source.js` (shipped in this repository, the same element the PHP package
+   publishes) into the app, and import it with Turbo in the JS entry point.
 3. Configure Echo for Reverb, following laravel-rust's broadcasting guide.
-4. Make sure the layout has the CSRF meta tag, so Turbo's form submissions pass `PreventRequestForgery`.
+4. Render `<meta name="csrf-token" content="{{ csrf_token() }}">` in the layout. Turbo sends it as `X-CSRF-Token`,
+   which `PreventRequestForgery` accepts.
 
 ---
 
