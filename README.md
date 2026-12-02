@@ -228,9 +228,8 @@ itself.
 
 ```rust
 #[turbo::record_identifier]
+#[turbo::broadcasts(to = Post)]   // the post's channel, from `post_id`
 #[model]
-#[derive(turbo::Broadcasts)]
-#[broadcasts(to = Post)]          // the post's channel, from `post_id`
 pub struct Comment {
     pub id: i64,
     pub post_id: i64,
