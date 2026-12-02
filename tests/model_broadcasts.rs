@@ -216,30 +216,6 @@ async fn manual_broadcasts_can_go_elsewhere_and_be_cancelled(_app: Application) 
 }
 
 #[laravel::test(app = app)]
-async fn record_identifiers_broadcast_with_the_defaults(_app: Application) -> laravel::Result<()> {
-    let post = create!(Post {
-        title: "Hello",
-        slug: "hello"
-    })
-    .await?;
-    let fake = broadcast::fake();
-
-    post.broadcast_replace().await?;
-
-    assert_eq!(
-        messages(&fake),
-        [(
-            vec![format!("private-posts.{}", post.id)],
-            format!(
-                r#"<turbo-stream action="replace" target="post_{0}"><template><article id="post_{0}">Hello</article></template></turbo-stream>"#,
-                post.id
-            ),
-        )]
-    );
-    Ok(())
-}
-
-#[laravel::test(app = app)]
 async fn manual_models_dont_broadcast_on_events(_app: Application) -> laravel::Result<()> {
     let post = create!(Post {
         title: "Hello",

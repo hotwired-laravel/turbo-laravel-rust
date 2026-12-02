@@ -547,8 +547,9 @@ them with `manual` is a compile error.
 
 ### Broadcasting by hand
 
-PHP's `$comment->broadcastAppend()` family is the `turbo::Broadcasting` trait. Both `#[turbo::broadcasts]` and
-`#[turbo::record_identifier]` implement it; with both on one model, it's implemented once, with the `broadcasts` options.
+PHP's `$comment->broadcastAppend()` family is the `turbo::Broadcasting` trait, which `#[turbo::broadcasts]`
+implements. `#[turbo::record_identifier]` only identifies models for `dom_id`/`dom_class`; a model that should
+broadcast only by hand uses `#[turbo::broadcasts(manual)]`.
 
 ```rust
 use turbo::Broadcasting;
@@ -564,9 +565,8 @@ comment.broadcast_append().to(&other_post).await?;    // PHP's broadcastAppendTo
 
 - Each method returns a `PendingBroadcast` (§8), so the PHP chain (`to`, `target`, `content`, `attr`, `morph`,
   `to_others`, `now`, `cancel_if`, …) applies.
-- Defaults come from the model's `#[turbo::broadcasts]` options (`to`, `partial`, `target`, visibility), or, with only
-  `#[turbo::record_identifier]`: the model's own private channel, `{table}.partials.{morph}`, and the table as the
-  target of new models.
+- Defaults come from the model's `#[turbo::broadcasts]` options (`to`, `partial`, `target`, visibility): by default
+  the model's own private channel, `{table}.partials.{morph}`, and the table as the target of new models.
 - `broadcast_action` targets the table for `append`/`prepend` and the model's `dom_id` otherwise, like PHP's
   `broadcastActionTo`, with no content until `.content(..)`.
 - The automatic broadcasts are built on these methods, so both paths render the same streams.

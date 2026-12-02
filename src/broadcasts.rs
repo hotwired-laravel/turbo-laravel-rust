@@ -47,20 +47,9 @@ impl __Kind {
     }
 }
 
-impl __Options {
-    /// The options of a model without `#[turbo::broadcasts]`.
-    pub const DEFAULT: Self = Self {
-        partial: None,
-        target: None,
-        prepend: false,
-        refresh: false,
-        kind: __Kind::Private,
-    };
-}
-
 /// Broadcasting a model's streams by hand, as `comment.broadcast_append().await?`.
 ///
-/// `#[turbo::broadcasts]` and `#[turbo::record_identifier]` implement it. Each method builds a
+/// `#[turbo::broadcasts]` implements it (add `manual` to broadcast only by hand). Each method builds a
 /// [`PendingBroadcast`] from the model's partial, target and channel, so chain more configuration
 /// before awaiting it:
 ///
@@ -72,9 +61,9 @@ impl __Options {
 /// comment.broadcast_action("highlight").attr("color", "yellow").await?;
 /// ```
 ///
-/// The defaults are those of `#[turbo::broadcasts]`, or, for a model that only has
-/// `#[turbo::record_identifier]`: its own private channel (`{table}.{route key}`), the
-/// `{table}.partials.{morph}` partial, and the table's name as the target of new models.
+/// The partial, target and channel are those of the model's `#[turbo::broadcasts]` options: by
+/// default its own private channel (`{table}.{route key}`), the `{table}.partials.{morph}` partial,
+/// and the table's name as the target of new models.
 pub trait Broadcasting: Model + Serialize + Sized {
     #[doc(hidden)]
     fn __turbo_options() -> __Options;

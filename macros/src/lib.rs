@@ -35,39 +35,13 @@ pub fn record_identifier(args: TokenStream, item: TokenStream) -> TokenStream {
         .into();
     }
 
-    // A pending `#[turbo::broadcasts]` implements `Broadcasting` with its own options.
-    let broadcasting = if has_attribute(&item, "broadcasts") {
-        proc_macro2::TokenStream::new()
-    } else {
-        let name = &item.ident;
-        quote! {
-            impl ::turbo::Broadcasting for #name {
-                fn __turbo_options() -> ::turbo::__private::__Options {
-                    ::turbo::__private::__Options::DEFAULT
-                }
-
-                fn __turbo_channel(&self) -> ::turbo::broadcast::Channel {
-                    ::turbo::broadcast::IntoChannel::into_channel(self)
-                }
-            }
-        }
-    };
     let record = identify(&mut item);
 
     quote! {
         #item
         #record
-        #broadcasting
     }
     .into()
-}
-
-/// Whether the struct still has an attribute macro of this name to expand, such as
-/// `#[turbo::broadcasts]`.
-fn has_attribute(item: &ItemStruct, name: &str) -> bool {
-    item.attrs
-        .iter()
-        .any(|attr| attr.path().segments.last().is_some_and(|segment| segment.ident == name))
 }
 
 /// Adds the serde tag to a model and returns the code that registers it for the template helpers.
@@ -109,17 +83,8 @@ pub fn broadcasts(args: TokenStream, item: TokenStream) -> TokenStream {
         .and_then(|()| broadcast_listeners(&item, &options))
         .unwrap_or_else(syn::Error::into_compile_error);
 
-    // `#[turbo::record_identifier]` may be there too. Still pending, it's removed, so this
-    // attribute identifies the model and implements `Broadcasting` once. Already expanded, it
-    // identified the model and left `Broadcasting` to this attribute.
-    let pending = has_attribute(&item, "record_identifier");
-    item.attrs.retain(|attr| {
-        attr.path()
-            .segments
-            .last()
-            .is_none_or(|segment| segment.ident != "record_identifier")
-    });
-    let record = if !pending && has_record_identifier(&item) {
+    // `#[turbo::record_identifier]` may be there too: identify the model only once.
+    let record = if has_record_identifier(&item) {
         proc_macro2::TokenStream::new()
     } else {
         identify(&mut item)
