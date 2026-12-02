@@ -204,6 +204,12 @@ impl Stream {
         self.attr("scroll", "preserve")
     }
 
+    /// Whether the `<turbo-stream>` element has this attribute.
+    #[must_use]
+    pub fn has_attr(&self, name: &str) -> bool {
+        self.attributes.iter().any(|(existing, _)| existing == name)
+    }
+
     /// The stream's action, such as `append`.
     #[must_use]
     pub fn action_name(&self) -> &str {

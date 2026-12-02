@@ -438,6 +438,7 @@ stream::update("stats", html).broadcast_to([&post, &other]).await?;      // seve
 | `channel::public(&post)` / `channel::presence(&post)` | the same name, with that visibility |
 | `&str` / `String` | private, the name as given |
 | `channel::public("lobby")` | public, the name as given |
+| `channel::private(x)` | private (the default, for symmetry) |
 | arrays / `Vec` of the above | every channel |
 
 The convention matches laravel-rust's broadcasting guide, so channel authorization binds the model:
@@ -449,9 +450,12 @@ channel.private("posts.{post}", async |user: Authenticated<User>, post: Post| po
 
 ### Rendering and the payload
 
-The stream is rendered when it's dispatched, in the dispatching process, and sent as the broadcast payload under the
-event name the `turbo-echo-stream-source` element listens for. That's the same contract as the PHP package, so the
-existing JS element works unchanged.
+The stream is rendered when the broadcast is awaited, in the awaiting process, and sent through
+`laravel::broadcast::{public, private, presence}(name).send(…)`, once per channel. It's queued and held until the
+transaction commits, or published right away with `.now()`.
+
+The event name is `HotwiredLaravel\TurboLaravel\Events\TurboStreamBroadcast` and the payload is `{"message": "<turbo-stream …>"}`.
+That's the PHP package's contract, so its `turbo-echo-stream-source` element works unchanged.
 
 ### Refresh deduplication
 

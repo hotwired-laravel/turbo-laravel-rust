@@ -17,6 +17,7 @@
 
 #![warn(missing_docs)]
 
+pub mod broadcast;
 mod config;
 mod middleware;
 mod provider;
@@ -25,6 +26,7 @@ mod request;
 pub mod stream;
 mod views;
 
+pub use crate::broadcast::{PendingBroadcast, channel};
 pub use crate::config::TurboConfig;
 pub use crate::middleware::Middleware;
 pub use crate::provider::TurboServiceProvider;
