@@ -157,7 +157,8 @@ Comment::dom_class()             // "comment"
 Comment::dom_class_with("card")  // "card_comment"
 ```
 
-To use them in templates, write `#[turbo::record_identifier]` above `#[model]`:
+To use them in templates, write `#[turbo::record_identifier]` above `#[model]` (models with
+[`#[turbo::broadcasts]`](#model-broadcasting) already have it):
 
 ```rust
 #[turbo::record_identifier]
@@ -227,7 +228,6 @@ itself.
 ## Model broadcasting
 
 ```rust
-#[turbo::record_identifier]
 #[turbo::broadcasts(to = Post)]   // the post's channel, from `post_id`
 #[model]
 pub struct Comment {
@@ -243,7 +243,8 @@ pub struct Comment {
 | Updated | `replace` `comment_7` with the partial | queued |
 | Deleted | `remove` `comment_7` | after the commit |
 
-The partial gets the model as `comment`. Options: `to = Parent` (with `foreign_key = "…"`), `partial = "…"`,
+`#[turbo::broadcasts]` also identifies the model, as `#[turbo::record_identifier]` does, so it's the only attribute a
+broadcasting model needs. The partial gets the model as `comment`. Options: `to = Parent` (with `foreign_key = "…"`), `partial = "…"`,
 `target = "…"`, `action = prepend`, `refresh` (a `refresh` stream on every change) and `public` or `presence`.
 Silence a change with laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
 
