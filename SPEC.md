@@ -90,7 +90,26 @@ macros/
   src/lib.rs      #[record_identifier], #[broadcasts]
 resources/views/
   components.html the frame macro
+resources/js/     the stream source element and echo.js, which turbo:install writes
+docs/             the documentation, which turbo-laravel.com/rust/docs reads
 ```
+
+### Documentation
+
+The documentation lives in `docs/`, one Markdown page per topic, in the PHP package's layout: each page starts with
+front matter (`extends: _layouts.docs`, `title`, `description`, `order`), and the website reads the `docs/` folder
+of both packages. The README is a front page that links to `https://turbo-laravel.com/rust/docs`.
+
+Every page is compiled as doctests, through `#[cfg(doctest)]` modules in `src/lib.rs`, so a snippet that drifts from
+the API fails `cargo test`:
+
+- Snippets that need an app, a database or a request are `rust,no_run`; pure ones run and check their output.
+- Lines starting with `# ` hold scaffolding (models, route stubs, `async fn` wrappers), which rustdoc and the website
+  hide. The visible part reads like application code.
+- Every other block names its language (`html`, `jinja`, `js`, `shell`), so rustdoc doesn't compile it.
+
+The README isn't compiled, since GitHub and crates.io would show its hidden lines. Its example is also in
+`docs/turbo-streams.md`, which is.
 
 ### Service provider
 
@@ -703,7 +722,7 @@ In order, it:
    Vite.
 
 Unlike the PHP command, it doesn't support importmaps (laravel-rust has none), doesn't add a `libs/` folder and doesn't
-overwrite the entry file. The README keeps the manual steps for applications that set things up by hand.
+overwrite the entry file. `docs/installation.md` keeps the manual steps for applications that set things up by hand.
 
 ---
 
@@ -724,6 +743,7 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 | 8 | Testing helpers | §11 | 1, 5, 7 |
 | 9 | README and docs | guides | all |
 | 10 | Install command | §12 | 9 |
+| 11 | Documentation | §2 | 10 |
 
 ---
 

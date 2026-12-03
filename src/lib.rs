@@ -103,3 +103,30 @@ pub mod __private {
 /// `dom_class` work in templates (and the partial) without that attribute as well. Silence a change with
 /// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
 pub use turbo_laravel_macros::broadcasts;
+
+/// Compiles the snippets in `docs/` as doctests, so the documentation can't drift from the API.
+#[cfg(doctest)]
+mod docs {
+    #[doc = include_str!("../docs/overview.md")]
+    mod overview {}
+    #[doc = include_str!("../docs/installation.md")]
+    mod installation {}
+    #[doc = include_str!("../docs/conventions.md")]
+    mod conventions {}
+    #[doc = include_str!("../docs/helpers.md")]
+    mod helpers {}
+    #[doc = include_str!("../docs/turbo-frames.md")]
+    mod turbo_frames {}
+    #[doc = include_str!("../docs/turbo-streams.md")]
+    mod turbo_streams {}
+    #[doc = include_str!("../docs/broadcasting.md")]
+    mod broadcasting {}
+    #[doc = include_str!("../docs/validation-response-redirects.md")]
+    mod validation_response_redirects {}
+    #[doc = include_str!("../docs/csrf.md")]
+    mod csrf {}
+    #[doc = include_str!("../docs/hotwire-native.md")]
+    mod hotwire_native {}
+    #[doc = include_str!("../docs/testing.md")]
+    mod testing {}
+}
