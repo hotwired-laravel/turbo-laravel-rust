@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Helpers
 description: All the helpers the package provides
 order: 5

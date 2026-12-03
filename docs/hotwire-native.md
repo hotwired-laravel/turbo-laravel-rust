@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Hotwire Native
 description: Hotwire Native Helpers
 order: 11

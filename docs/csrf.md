@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: CSRF Protection
 description: CSRF Protection
 order: 10

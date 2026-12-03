@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Turbo Frames
 description: The Turbo Frames Helpers
 order: 6
