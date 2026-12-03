@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Broadcasting
 description: Broadcasting Turbo Streams
 order: 8

@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Conventions
 description: All the (optional) conventions and recommendations
 order: 4

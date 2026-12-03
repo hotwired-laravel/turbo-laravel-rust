@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Testing
 description: Testing Helpers
 order: 12

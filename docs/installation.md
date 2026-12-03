@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Installation
 description: Install Turbo Laravel in your Laravel Rust app
 order: 2

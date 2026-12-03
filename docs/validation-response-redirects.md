@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Validation Response
 description: Validation Responses in Laravel Rust and Hotwire
 order: 9

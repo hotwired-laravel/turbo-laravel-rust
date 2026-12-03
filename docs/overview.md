@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Overview
 description: A quick overview of Hotwire
 order: 3

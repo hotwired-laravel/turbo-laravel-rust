@@ -1,5 +1,5 @@
 ---
-extends: _layouts.docs
+extends: _layouts.rust-docs
 title: Turbo Streams
 description: The Turbo Streams Helpers
 order: 7
