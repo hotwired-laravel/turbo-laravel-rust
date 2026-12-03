@@ -26,7 +26,7 @@ Application::configure()
     });
 ```
 
-The provider adds the Turbo [middleware](/rust/docs/validation-response-redirects) to the `web` group, registers the [template helpers](/rust/docs/helpers) and the [Hotwire Native routes](/rust/docs/hotwire-native), and, in the `local` and `testing` environments, the `turbo:install` command.
+The provider adds the Turbo [middleware](/rust/docs/validation-response-redirects) to the `web` group, registers the [template helpers](/rust/docs/helpers) and the [Hotwire Native routes](/rust/docs/hotwire-native), and, in the `local` and `testing` environments, the `turbo:install` and `turbo:skills` commands.
 
 ## The frontend
 
@@ -42,13 +42,15 @@ It sets up your frontend for Turbo:
 - writes the `turbo-echo-stream-source` custom element, which connects [broadcasts](/rust/docs/broadcasting) to Turbo, to `resources/js/elements/`;
 - writes a `resources/js/echo.js` configured for [Reverb](https://laravel.com/rust/docs/broadcasting), and adds the `VITE_REVERB_*` variables to your `.env` files;
 - imports Turbo, Echo and the element from your entry file, `resources/js/app.{ts,tsx,js,jsx}`;
-- adds the [CSRF meta tag](/rust/docs/csrf) to `resources/views/app.html`.
+- adds the [CSRF meta tag](/rust/docs/csrf) to `resources/views/app.html`;
+- publishes the [agent skills](#agent-skills).
 
 Running it again changes nothing, so it's safe to run on an existing app. It takes a few flags:
 
 | Flag | Effect |
 | --- | --- |
 | `--without-broadcasting` | Leaves out Echo, for apps that don't broadcast streams. |
+| `--without-skills` | Doesn't publish the agent skills. |
 | `--force` | Replaces the stream source element if it exists. |
 | `--no-install` | Doesn't install the npm packages. |
 
@@ -72,6 +74,18 @@ import './elements/turbo-echo-stream-source'
 ```
 
 Then add the [CSRF meta tag](/rust/docs/csrf) to your layout.
+
+## Agent skills
+
+Turbo Laravel ships [Agent Skills](https://agentskills.io) that teach coding agents how to build with Turbo in a Laravel Rust app. `turbo:install` publishes them, and you may publish them on their own:
+
+```shell
+laravel turbo:skills
+```
+
+The command writes the skills to `.agents/skills/turbo-*`, next to the skills your app came with, and adds a short Turbo Laravel section to your `AGENTS.md`. The skills read their detailed references from the installed crate, so they always match your version. If your app has no `AGENTS.md`, the command says so, and you may point your agent's instructions at the skills yourself.
+
+The package manages these files: run `laravel turbo:skills` again after updating the crate with `cargo update`, and don't edit them by hand. Write your own skill for notes about your app.
 
 ## Configuration
 

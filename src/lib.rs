@@ -26,6 +26,7 @@ pub mod native;
 mod provider;
 pub mod record;
 mod request;
+mod skills;
 pub mod stream;
 pub mod testing;
 mod views;
@@ -129,4 +130,27 @@ mod docs {
     mod hotwire_native {}
     #[doc = include_str!("../docs/testing.md")]
     mod testing {}
+}
+
+/// Compiles the snippets in the skills' references, which agents copy from.
+#[cfg(doctest)]
+mod app_skills {
+    #[doc = include_str!("../app-skills/turbo-basics/references/hotwire-native.md")]
+    mod turbo_basics_hotwire_native {}
+    #[doc = include_str!("../app-skills/turbo-basics/references/requests.md")]
+    mod turbo_basics_requests {}
+    #[doc = include_str!("../app-skills/turbo-basics/references/templates.md")]
+    mod turbo_basics_templates {}
+    #[doc = include_str!("../app-skills/turbo-broadcasting/references/broadcasting.md")]
+    mod turbo_broadcasting_broadcasting {}
+    #[doc = include_str!("../app-skills/turbo-broadcasting/references/model-broadcasting.md")]
+    mod turbo_broadcasting_model_broadcasting {}
+    #[doc = include_str!("../app-skills/turbo-drive/references/drive.md")]
+    mod turbo_drive_drive {}
+    #[doc = include_str!("../app-skills/turbo-frames/references/frames.md")]
+    mod turbo_frames_frames {}
+    #[doc = include_str!("../app-skills/turbo-streams/references/responses.md")]
+    mod turbo_streams_responses {}
+    #[doc = include_str!("../app-skills/turbo-testing/references/testing.md")]
+    mod turbo_testing_testing {}
 }

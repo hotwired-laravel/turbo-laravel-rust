@@ -6,6 +6,7 @@ use laravel::foundation::ServiceProvider;
 use crate::TurboConfig;
 use crate::install::Install;
 use crate::middleware::{CaptureSession, Middleware};
+use crate::skills::Skills;
 
 /// Registers Turbo with a Laravel application.
 ///
@@ -45,9 +46,10 @@ impl ServiceProvider for TurboServiceProvider {
             });
         }
 
-        // `turbo:install` changes the application's files, so it's only for development.
+        // `turbo:install` and `turbo:skills` change the application's files, so they're only for
+        // development.
         if matches!(app.config().app.env, Environment::Local | Environment::Testing) {
-            app.commands().add::<Install>();
+            app.commands().add::<Install>().add::<Skills>();
         }
 
         app.views()

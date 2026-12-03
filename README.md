@@ -49,11 +49,13 @@ Application::configure()
     });
 ```
 
-Then set up the frontend:
+Then set up the frontend, and publish the agent skills:
 
 ```shell
 laravel turbo:install
 ```
+
+After updating the crate, run `laravel turbo:skills` to update the skills.
 
 ## Official Documentation
 

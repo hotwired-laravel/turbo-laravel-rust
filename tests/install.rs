@@ -1,85 +1,10 @@
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+mod common;
 
+use std::path::Path;
+
+use common::project::Project;
 use laravel::process;
 use laravel::testing::prelude::*;
-
-const ENTRY: &str = "import '../css/app.css';\nimport { createApp } from './setup';\n\ncreateApp();\n";
-const LAYOUT: &str = "<!DOCTYPE html>\n<html>\n    <head>\n        <title>App</title>\n    </head>\n</html>\n";
-
-/// A temporary application folder, removed when dropped.
-struct Project(PathBuf);
-
-impl Project {
-    fn new() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "turbo-install-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    /// A project like the laravel-rust skeleton's: an entry file, a layout and `.env` files.
-    fn skeleton() -> Self {
-        let project = Self::new();
-        project.write("resources/js/app.tsx", ENTRY);
-        project.write("resources/views/app.html", LAYOUT);
-        project.write(".env", "APP_NAME=Laravel\nREVERB_APP_KEY=key\n");
-        project.write(
-            ".env.example",
-            "APP_NAME=Laravel\nVITE_REVERB_APP_KEY=\"${REVERB_APP_KEY}\"\n",
-        );
-        project.write("package-lock.json", "{}");
-        project
-    }
-
-    fn write(&self, path: &str, contents: &str) {
-        let path = self.0.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, contents).unwrap();
-    }
-
-    fn read(&self, path: &str) -> String {
-        std::fs::read_to_string(self.0.join(path)).unwrap()
-    }
-
-    fn has(&self, path: &str) -> bool {
-        self.0.join(path).exists()
-    }
-
-    fn app(&self) -> Application {
-        Application::configure()
-            .for_testing(&self.0)
-            .with_providers(|providers| {
-                providers.add(turbo::TurboServiceProvider);
-            })
-            .create()
-    }
-
-    /// Runs `command` in the project's application, with processes faked.
-    async fn run(
-        &self,
-        command: &str,
-        check: impl FnOnce(&process::ProcessFake, &laravel::testing::TestCommandResult),
-    ) {
-        let app = self.app();
-        app.scope(async || {
-            let processes = process::fake();
-            let result = app.command(command).await;
-            check(&processes, &result);
-        })
-        .await;
-    }
-}
-
-impl Drop for Project {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 fn shipped(path: &str) -> String {
     std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
@@ -294,4 +219,32 @@ async fn it_warns_without_a_layout() {
             result.assert_successful().assert_error_output_contains("csrf-token");
         })
         .await;
+}
+
+#[tokio::test]
+async fn it_publishes_the_agent_skills() {
+    let project = Project::skeleton();
+
+    project
+        .run("turbo:install --no-install", |_, result| {
+            result.assert_successful();
+        })
+        .await;
+
+    assert!(project.has(".agents/skills/turbo-basics/SKILL.md"));
+}
+
+#[tokio::test]
+async fn it_can_leave_out_the_agent_skills() {
+    let project = Project::skeleton();
+    project.write("AGENTS.md", "# App\n");
+
+    project
+        .run("turbo:install --no-install --without-skills", |_, result| {
+            result.assert_successful();
+        })
+        .await;
+
+    assert!(!project.has(".agents"));
+    assert_eq!(project.read("AGENTS.md"), "# App\n");
 }

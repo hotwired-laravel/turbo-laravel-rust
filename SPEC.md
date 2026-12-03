@@ -53,7 +53,6 @@ This document records every design decision. Each pull request implements one or
 **Dropped (for now)**
 
 - `Limiter` (debouncing broadcasts)
-- Boost skills, which come later.
 - Facades, global helpers, `Features`, `NamesResolver`
 - `turbo::or(stream, redirect)`. Handlers use an explicit `if` instead. We may revisit this.
 
@@ -92,6 +91,7 @@ resources/views/
   components.html the frame macro
 resources/js/     the stream source element and echo.js, which turbo:install writes
 docs/             the documentation, which turbo-laravel.com/rust/docs reads
+app-skills/       the agent skills turbo:skills publishes, and their references
 ```
 
 ### Documentation
@@ -131,7 +131,7 @@ The provider does the following:
 | `register` → `middleware()` | `turbo::Middleware` prepended to the `web` group (see §5) |
 | `register` → `views()` | the `turbo` view namespace (embedded `resources/views`, for the `frame` macro) and the MiniJinja functions |
 | `register` → `routing()` | the Hotwire Native routes, when `native_routes` is on |
-| `register` → `commands()` | `turbo:install` (see §12), in the `local` and `testing` environments only |
+| `register` → `commands()` | `turbo:install` and `turbo:skills` (see §12), in the `local` and `testing` environments only |
 
 An application removes the middleware with `web.remove::<turbo::Middleware>()`. It overrides package views at
 `resources/views/vendor/turbo/…`.
@@ -724,6 +724,27 @@ In order, it:
 Unlike the PHP command, it doesn't support importmaps (laravel-rust has none), doesn't add a `libs/` folder and doesn't
 overwrite the entry file. `docs/installation.md` keeps the manual steps for applications that set things up by hand.
 
+### Agent skills: `turbo:skills`
+
+laravel-rust applications ship with `AGENTS.md` and [Agent Skills](https://agentskills.io) in `.agents/skills/`, whose
+`writing-laravel-rust-apps` skill reads version-matched docs from the installed `laravel-rust` crate. laravel-rust has
+no way for packages to add skills, so turbo-laravel follows the same pattern itself:
+
+- `app-skills/` holds six skills: `turbo-basics`, `turbo-drive`, `turbo-frames`, `turbo-streams`,
+  `turbo-broadcasting` and `turbo-testing`. Each `SKILL.md` is thin: when to use it, rules, pitfalls and the list of its
+  references.
+- The references (`app-skills/*/references/*.md`) are concise recipes for agents. They stay in the installed crate, and
+  `turbo-basics/scripts/app-skills-path.sh` (laravel-rust's `docs-path.sh`, adapted) prints where, so `cargo update`
+  updates what agents read. They're compiled as doctests, like `docs/`.
+- `laravel turbo:skills` writes the `SKILL.md` files (and the script) to `.agents/skills/turbo-*/`, from copies embedded
+  with `include_str!`. It rewrites them every run, reporting each as written, updated or skipped when unchanged: the
+  package owns them, which every `SKILL.md` says in a "Managed by turbo-laravel" comment.
+- It removes `turbo-*` skill folders this version no longer ships, but only ones with that comment, so the
+  application's own skills stay.
+- It writes `app-skills/guideline.md`, which says which skill to activate when, between `<!-- turbo-laravel -->` and
+  `<!-- /turbo-laravel -->` in `AGENTS.md`, replacing the block on later runs. Without an `AGENTS.md`, it warns.
+- `turbo:install` runs it, unless `--without-skills`.
+
 ---
 
 ## 13. Delivery plan
@@ -744,6 +765,7 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 | 9 | README and docs | guides | all |
 | 10 | Install command | §12 | 9 |
 | 11 | Documentation | §2 | 10 |
+| 12 | Agent skills | §12 | 11 |
 
 ---
 
@@ -751,7 +773,6 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 
 - `Limiter`-style debouncing for broadcasts. laravel's queued listeners already support `debounce_for`, which
   `#[turbo::broadcasts(debounce = …)]` could pass through.
-- Boost-style AI guidelines and skills.
 - `turbo::or(stream, redirect)`, if the explicit `if` gets repetitive.
 - laravel-rust attaching model metadata to template values, which would make `#[turbo::record_identifier]`
   unnecessary.

@@ -26,7 +26,8 @@ const REVERB_VARIABLES: [(&str, &str); 4] = [
     ("VITE_REVERB_SCHEME", "REVERB_SCHEME"),
 ];
 
-/// Install Turbo's frontend: the npm packages, the stream source element and Echo.
+/// Install Turbo's frontend: the npm packages, the stream source element and Echo, and the agent
+/// skills.
 #[derive(clap::Parser)]
 #[command(name = "turbo:install")]
 pub(crate) struct Install {
@@ -39,6 +40,9 @@ pub(crate) struct Install {
     /// Don't install the npm packages.
     #[arg(long)]
     no_install: bool,
+    /// Don't publish the agent skills.
+    #[arg(long)]
+    without_skills: bool,
 }
 
 #[laravel::console::command]
@@ -121,6 +125,10 @@ impl Install {
             console.warn(format!(
                 "Add {CSRF_META} to the <head> of your layout, for Turbo's form submissions."
             ));
+        }
+
+        if !self.without_skills {
+            crate::skills::publish(&base, console)?;
         }
 
         if !self.no_install {
