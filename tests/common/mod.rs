@@ -9,6 +9,7 @@ pub fn configure() -> ApplicationBuilder {
         })
 }
 
+#[allow(dead_code)]
 pub fn create() -> Application {
     configure().create()
 }

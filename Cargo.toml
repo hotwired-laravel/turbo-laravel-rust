@@ -20,10 +20,13 @@ name = "turbo"
 members = ["macros"]
 
 [dependencies]
-laravel-rust = { version = "0.1", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.1", default-features = false, features = ["database", "minijinja"] }
+turbo-laravel-rust-macros = { path = "macros", version = "=0.1.0" }
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 laravel-rust = { version = "0.1", default-features = false, features = ["database-sqlite", "minijinja"] }
+serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.clippy]

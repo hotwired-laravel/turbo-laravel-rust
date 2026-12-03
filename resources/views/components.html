@@ -1,0 +1,12 @@
+{#- Turbo's template components. Import them with `{% from "turbo::components" import frame %}`. -#}
+
+{#-
+  A <turbo-frame>. `id` is a model marked with #[turbo::record_identifier], whose dom_id becomes the
+  frame's id (with `prefix`, as in dom_id(post, "comments")), or a string id. `attrs` adds attributes,
+  such as src, loading or target.
+-#}
+{% macro frame(id, prefix=none, attrs={}) -%}
+<turbo-frame {{ attributes(attrs).merge({"id": id if id is string else dom_id(id, prefix)}) }}>
+{%- if caller is defined %}{{ caller() }}{% endif -%}
+</turbo-frame>
+{%- endmacro %}
