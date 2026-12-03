@@ -63,8 +63,8 @@ This document records every design decision. Each pull request implements one or
 
 ### Crate
 
-- The package is named `turbo-laravel-rust`, with `[lib] name = "turbo"`, so code writes `use turbo::…`.
-- It's a workspace with `macros/` (`turbo-laravel-rust-macros`, re-exported by `turbo`), the same layout as
+- The package is named `turbo-laravel` on crates.io, with `[lib] name = "turbo"`, so code writes `use turbo::…`.
+- It's a workspace with `macros/` (`turbo-laravel-macros`, re-exported by `turbo`), the same layout as
   `inertia-laravel-rust`.
 - It depends on `laravel-rust` with `default-features = false, features = ["database", "minijinja"]`: `database` for
   models and model events, `minijinja` for the template functions. `database` needs a driver to compile, which the

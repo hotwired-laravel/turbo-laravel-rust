@@ -36,7 +36,7 @@ The design, and the reasoning behind each decision, lives in [`SPEC.md`](SPEC.md
 ## Installation
 
 ```shell
-cargo add turbo-laravel-rust --git https://github.com/hotwired-laravel/turbo-laravel-rust
+cargo add turbo-laravel
 ```
 
 Register the service provider in `src/app.rs`:

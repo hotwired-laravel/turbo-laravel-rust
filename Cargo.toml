@@ -1,5 +1,5 @@
 [package]
-name = "turbo-laravel-rust"
+name = "turbo-laravel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -8,9 +8,13 @@ license = "MIT"
 repository = "https://github.com/hotwired-laravel/turbo-laravel-rust"
 homepage = "https://turbo.hotwired.dev"
 readme = "README.md"
+exclude = [".github"]
 keywords = ["turbo", "hotwire", "laravel", "html-over-the-wire"]
 categories = ["web-programming", "web-programming::http-server"]
-publish = false
+
+# laravel-rust's `database` feature needs a driver, which applications pick.
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]
 
 # Code writes `use turbo::…`, whatever the package is called.
 [lib]
@@ -21,7 +25,7 @@ members = ["macros"]
 
 [dependencies]
 laravel-rust = { version = "0.1", default-features = false, features = ["database", "minijinja"] }
-turbo-laravel-rust-macros = { path = "macros", version = "=0.1.0" }
+turbo-laravel-macros = { path = "macros", version = "=0.1.0" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
