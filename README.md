@@ -48,10 +48,32 @@ Application::configure()
     })
 ```
 
-The provider adds `turbo::Middleware` to the `web` group, the template functions, the `turbo::components` view and
-the Hotwire Native routes.
+The provider adds `turbo::Middleware` to the `web` group, the template functions, the `turbo::components` view,
+the Hotwire Native routes and the `turbo:install` command.
 
 ## Frontend setup
+
+Run the install command:
+
+```shell
+laravel turbo:install
+```
+
+It installs `@hotwired/turbo`, `laravel-echo` and `pusher-js` with your package manager, writes the
+`turbo-echo-stream-source` element and an `echo.js` configured for Reverb to `resources/js`, imports them from your
+entry file, adds the `VITE_REVERB_*` variables to `.env`, and adds a `csrf-token` meta tag to
+`resources/views/app.html`. Running it again changes nothing.
+
+| Flag | Effect |
+| --- | --- |
+| `--without-broadcasting` | Leave out Echo, for applications that don't broadcast streams. |
+| `--force` | Replace the element if it exists. |
+| `--no-install` | Don't install the npm packages. |
+
+If your application already configures Echo, the command leaves that setup alone. The element needs `window.Echo`, so
+make sure your setup sets it. The command is only available in the `local` and `testing` environments.
+
+### By hand
 
 Install Turbo, and Laravel Echo for broadcasts:
 
@@ -62,9 +84,8 @@ npm install @hotwired/turbo laravel-echo pusher-js
 Copy [`resources/js/turbo-echo-stream-source.js`](resources/js/turbo-echo-stream-source.js) from this repository to
 `resources/js/elements/turbo-echo-stream-source.js` in your application. It's the custom element that
 `turbo_stream_from` renders, and it connects Echo channels to Turbo by listening for the `turbo.stream` broadcasts
-this package sends. Then import Turbo and the element in your
-JavaScript entry point, after you configure Echo for Reverb as the
-[broadcasting guide](https://laravel.com/rust/docs/broadcasting#receiving-broadcasts) shows:
+this package sends. Then import Turbo and the element in your JavaScript entry point, after you configure Echo for
+Reverb so that it sets `window.Echo` (see [`resources/js/echo.js`](resources/js/echo.js)):
 
 ```js
 // resources/js/app.js

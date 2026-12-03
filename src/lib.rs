@@ -20,6 +20,7 @@
 pub mod broadcast;
 mod broadcasts;
 mod config;
+mod install;
 mod middleware;
 pub mod native;
 mod provider;

@@ -53,7 +53,7 @@ This document records every design decision. Each pull request implements one or
 **Dropped (for now)**
 
 - `Limiter` (debouncing broadcasts)
-- The install command and Boost skills. Installing works differently in Laravel Rust, so both come later.
+- Boost skills, which come later.
 - Facades, global helpers, `Features`, `NamesResolver`
 - `turbo::or(stream, redirect)`. Handlers use an explicit `if` instead. We may revisit this.
 
@@ -112,6 +112,7 @@ The provider does the following:
 | `register` → `middleware()` | `turbo::Middleware` prepended to the `web` group (see §5) |
 | `register` → `views()` | the `turbo` view namespace (embedded `resources/views`, for the `frame` macro) and the MiniJinja functions |
 | `register` → `routing()` | the Hotwire Native routes, when `native_routes` is on |
+| `register` → `commands()` | `turbo:install` (see §12), in the `local` and `testing` environments only |
 
 An application removes the middleware with `web.remove::<turbo::Middleware>()`. It overrides package views at
 `resources/views/vendor/turbo/…`.
@@ -674,16 +675,35 @@ stream it found. `.native()` sends a `Hotwire Native` User-Agent.
 
 ---
 
-## 12. Frontend setup
+## 12. Frontend setup: `turbo:install`
 
-v1 has no install command. The README documents the setup:
+`laravel turbo:install` sets up an application's frontend. laravel-rust has no `vendor:publish`, so the command writes
+the files itself, from copies embedded with `include_str!`. The provider registers it only in the `local` and `testing`
+environments, since it changes the application's files.
 
-1. `npm install @hotwired/turbo laravel-echo pusher-js`
-2. Copy `resources/js/turbo-echo-stream-source.js` (shipped in this repository) into the app, and import it with Turbo
-   in the JS entry point. It's adapted from the PHP package's element and listens for `.turbo.stream` (§8).
-3. Configure Echo for Reverb, following laravel-rust's broadcasting guide.
-4. Render `<meta name="csrf-token" content="{{ csrf_token() }}">` in the layout. Turbo sends it as `X-CSRF-Token`,
-   which `PreventRequestForgery` accepts.
+In order, it:
+
+1. Finds the entry file, `resources/js/app.{ts,tsx,js,jsx}`. Without one it fails before writing anything, and prints
+   the imports to add by hand.
+2. Writes `resources/js/elements/turbo-echo-stream-source.js`, the element `turbo_stream_from` renders. It's adapted
+   from the PHP package's element and listens for `.turbo.stream` (§8). It's plain JavaScript, which TypeScript
+   applications import without types. An existing file is kept unless `--force` is passed.
+3. Unless `--without-broadcasting`:
+   - writes `resources/js/echo.js`, Laravel's usual Echo setup for Reverb, which sets `window.Echo`. When the
+     application already configures Echo (an `echo.js` exists, or the entry file calls `new Echo(` or
+     `configureEcho(`), it writes nothing and warns that the element needs `window.Echo`, even with `--force`: two
+     Echo instances would open two connections;
+   - adds the missing `VITE_REVERB_*="${REVERB_*}"` lines to `.env` and `.env.example`.
+4. Adds the missing imports (`@hotwired/turbo`, `./echo`, `./elements/turbo-echo-stream-source`) after the entry
+   file's last import. It never rewrites the rest of the file, so running it again changes nothing.
+5. Adds `<meta name="csrf-token" content="{{ csrf_token() }}">` before `</head>` in `resources/views/app.html`.
+   Turbo sends it as `X-CSRF-Token`, which `PreventRequestForgery` accepts.
+6. Unless `--no-install`, installs `@hotwired/turbo` (and `laravel-echo` and `pusher-js` for broadcasting) with the
+   package manager the lockfile names: pnpm, yarn, bun, or npm otherwise. It doesn't build, since `npm run dev` runs
+   Vite.
+
+Unlike the PHP command, it doesn't support importmaps (laravel-rust has none), doesn't add a `libs/` folder and doesn't
+overwrite the entry file. The README keeps the manual steps for applications that set things up by hand.
 
 ---
 
@@ -702,7 +722,8 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 | 6 | Model broadcasting | §9 | 5 |
 | 7 | Hotwire Native | §10 | 2 |
 | 8 | Testing helpers | §11 | 1, 5, 7 |
-| 9 | README and docs | §12, guides | all |
+| 9 | README and docs | guides | all |
+| 10 | Install command | §12 | 9 |
 
 ---
 
@@ -710,7 +731,6 @@ Every PR ships its own tests and links to its section here. PRs are stacked in t
 
 - `Limiter`-style debouncing for broadcasts. laravel's queued listeners already support `debounce_for`, which
   `#[turbo::broadcasts(debounce = …)]` could pass through.
-- An install command, through the provider's `commands()`.
 - Boost-style AI guidelines and skills.
 - `turbo::or(stream, redirect)`, if the explicit `if` gets repetitive.
 - laravel-rust attaching model metadata to template values, which would make `#[turbo::record_identifier]`

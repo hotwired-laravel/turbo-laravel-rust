@@ -1,8 +1,10 @@
+use laravel::config::app::Environment;
 use laravel::config::{Config, Env};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 
 use crate::TurboConfig;
+use crate::install::Install;
 use crate::middleware::{CaptureSession, Middleware};
 
 /// Registers Turbo with a Laravel application.
@@ -41,6 +43,11 @@ impl ServiceProvider for TurboServiceProvider {
                 route.get(crate::native::RESUME_PATH, crate::native::resume);
                 route.get(crate::native::REFRESH_PATH, crate::native::refresh);
             });
+        }
+
+        // `turbo:install` changes the application's files, so it's only for development.
+        if matches!(app.config().app.env, Environment::Local | Environment::Testing) {
+            app.commands().add::<Install>();
         }
 
         app.views()
