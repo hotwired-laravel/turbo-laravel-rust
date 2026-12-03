@@ -1,3 +1,6 @@
+#[allow(dead_code)]
+pub mod project;
+
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 

@@ -26,6 +26,7 @@ pub mod native;
 mod provider;
 pub mod record;
 mod request;
+mod skills;
 pub mod stream;
 pub mod testing;
 mod views;
@@ -103,3 +104,53 @@ pub mod __private {
 /// `dom_class` work in templates (and the partial) without that attribute as well. Silence a change with
 /// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
 pub use turbo_laravel_macros::broadcasts;
+
+/// Compiles the snippets in `docs/` as doctests, so the documentation can't drift from the API.
+#[cfg(doctest)]
+mod docs {
+    #[doc = include_str!("../docs/overview.md")]
+    mod overview {}
+    #[doc = include_str!("../docs/installation.md")]
+    mod installation {}
+    #[doc = include_str!("../docs/conventions.md")]
+    mod conventions {}
+    #[doc = include_str!("../docs/helpers.md")]
+    mod helpers {}
+    #[doc = include_str!("../docs/turbo-frames.md")]
+    mod turbo_frames {}
+    #[doc = include_str!("../docs/turbo-streams.md")]
+    mod turbo_streams {}
+    #[doc = include_str!("../docs/broadcasting.md")]
+    mod broadcasting {}
+    #[doc = include_str!("../docs/validation-response-redirects.md")]
+    mod validation_response_redirects {}
+    #[doc = include_str!("../docs/csrf.md")]
+    mod csrf {}
+    #[doc = include_str!("../docs/hotwire-native.md")]
+    mod hotwire_native {}
+    #[doc = include_str!("../docs/testing.md")]
+    mod testing {}
+}
+
+/// Compiles the snippets in the skills' references, which agents copy from.
+#[cfg(doctest)]
+mod app_skills {
+    #[doc = include_str!("../app-skills/turbo-basics/references/hotwire-native.md")]
+    mod turbo_basics_hotwire_native {}
+    #[doc = include_str!("../app-skills/turbo-basics/references/requests.md")]
+    mod turbo_basics_requests {}
+    #[doc = include_str!("../app-skills/turbo-basics/references/templates.md")]
+    mod turbo_basics_templates {}
+    #[doc = include_str!("../app-skills/turbo-broadcasting/references/broadcasting.md")]
+    mod turbo_broadcasting_broadcasting {}
+    #[doc = include_str!("../app-skills/turbo-broadcasting/references/model-broadcasting.md")]
+    mod turbo_broadcasting_model_broadcasting {}
+    #[doc = include_str!("../app-skills/turbo-drive/references/drive.md")]
+    mod turbo_drive_drive {}
+    #[doc = include_str!("../app-skills/turbo-frames/references/frames.md")]
+    mod turbo_frames_frames {}
+    #[doc = include_str!("../app-skills/turbo-streams/references/responses.md")]
+    mod turbo_streams_responses {}
+    #[doc = include_str!("../app-skills/turbo-testing/references/testing.md")]
+    mod turbo_testing_testing {}
+}
