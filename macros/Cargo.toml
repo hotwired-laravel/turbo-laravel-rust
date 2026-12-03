@@ -1,13 +1,12 @@
 [package]
-name = "turbo-laravel-rust-macros"
+name = "turbo-laravel-macros"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "The procedural macros of `turbo-laravel-rust`, re-exported by it"
+description = "The procedural macros of `turbo-laravel`, re-exported by it"
 license = "MIT"
 repository = "https://github.com/hotwired-laravel/turbo-laravel-rust"
 readme = "../README.md"
-publish = false
 
 [lib]
 proc-macro = true

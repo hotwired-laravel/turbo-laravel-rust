@@ -57,7 +57,7 @@ pub use crate::stream::{Content, Stream, Streams, Target, streams};
 /// It adds `#[serde(tag = "$model")]` to the model, so its serialized form names its type, as
 /// in `{"$model": "Post", "id": 42, ...}`, and registers the model's metadata for the template
 /// helpers. The tag also appears in JSON and Inertia responses for the model.
-pub use turbo_laravel_rust_macros::record_identifier;
+pub use turbo_laravel_macros::record_identifier;
 
 #[doc(hidden)]
 pub mod __private {
@@ -102,4 +102,4 @@ pub mod __private {
 /// Write it above `#[model]`. It identifies the model like [`record_identifier`], so `dom_id` and
 /// `dom_class` work in templates (and the partial) without that attribute as well. Silence a change with
 /// laravel's `.quietly()`, `delete_quietly()` or `model::without_events`.
-pub use turbo_laravel_rust_macros::broadcasts;
+pub use turbo_laravel_macros::broadcasts;

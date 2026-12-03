@@ -1,4 +1,4 @@
-//! The procedural macros of `turbo-laravel-rust`. Use them through the `turbo` crate, which
+//! The procedural macros of `turbo-laravel`. Use them through the `turbo` crate, which
 //! re-exports and documents them.
 
 use proc_macro::TokenStream;
