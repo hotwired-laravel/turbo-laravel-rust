@@ -137,4 +137,4 @@ The rest of these docs cover what Turbo Laravel adds on top: [Turbo Streams](/ru
 
 ## Stimulus
 
-Turbo covers navigation and page updates. For the sprinkles of JavaScript behavior a page still needs, such as toggling a menu or copying to the clipboard, Hotwire's companion is [Stimulus](https://stimulus.hotwired.dev). Install it with npm, as `@hotwired/stimulus`. Turbo Laravel doesn't wrap it, so follow its handbook.
+Turbo covers navigation and page updates. For the sprinkles of JavaScript behavior a page still needs, such as toggling a menu or copying to the clipboard, Hotwire's companion is [Stimulus](https://stimulus.hotwired.dev). Turbo Laravel doesn't wrap it, but [Stimulus Laravel](https://github.com/hotwired-laravel/stimulus-laravel-rust) sets it up for you: `cargo add stimulus-laravel`, register `stimulus::StimulusServiceProvider`, then run `laravel stimulus:install` to install Stimulus and register your controllers automatically, and `laravel stimulus:make hello` to make a new controller. For writing controllers, follow the Stimulus handbook.

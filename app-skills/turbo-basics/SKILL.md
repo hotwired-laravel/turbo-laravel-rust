@@ -22,7 +22,7 @@ Hotwire has four parts. Pick the simplest one that does the job:
 3. **Turbo Streams** change several parts of the page after a form submission. Activate `turbo-streams`.
 4. **Broadcasting** sends Turbo Streams over WebSockets, to every page watching a model. Activate `turbo-broadcasting`.
 
-**Stimulus** is the usual companion for small JavaScript behaviors (`@hotwired/stimulus` from npm). turbo-laravel doesn't wrap it.
+**Stimulus** is the usual companion for small JavaScript behaviors. turbo-laravel doesn't wrap it; the `stimulus-laravel` crate installs it (`laravel stimulus:install`) and makes controllers (`laravel stimulus:make <name>`).
 
 Activate `turbo-testing` when writing tests for any of these.
 
